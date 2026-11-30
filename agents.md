@@ -106,6 +106,20 @@ scripts/mola-mapper-gui-dataset   <profile> <args>: mola_lidar_odometry dataset 
   `wheel_odom_max_gap`: none); once a first reading has arrived, keyframes the readings do not
   reach yet wait, in order (`pending_wheel_odom_`). Default label `odom_wheels` (launch files). Recorded; saved as `<prefix>.wheel_odom.txt` with the graph input.
 - The bias sources are queried before taking `state_mtx_`.
+- Read access for other modules (`SharedKeyframeMap::keyframe_map_snapshot()`, if the kernel
+  has it): all poses in `{map}`, `poses_revision_` (+1 per solve), the observations from a given
+  id (shallow), final once finalize()'s solves and loop passes are done, `output_simplemap` as
+  the map file. Copied under `state_mtx_` only.
+- Keyframe metadata from other modules (`set_keyframe_metadata()`, if the kernel and mp2p_icp
+  have it): kept per keyframe and key under `kf_metadata_mtx_` (never nested in `state_mtx_`),
+  merged at save time into each keyframe's metadata comment with `mp2p_icp::set_keyframe_metadata()`
+  on a copy, so the front end's keys stay as written (docs page `simplemap-keyframe-metadata`:
+  keep the keys you do not know); a keyframe whose comment cannot be merged is saved as it was.
+  An empty call registers a key; finalize() waits, with a simplemap output, until every
+  registered key sent `lastValues`, with an inactivity timeout (`keyframe_metadata_timeout`,
+  restarted by every write); later writes are refused. Snapshots and metadata are refused
+  before initialize() (`initialized_`, `map_file_` under `state_mtx_`). These writes are not
+  recorded by `record_input`.
 
 ## Global graph (GlobalGraph.cpp)
 
@@ -233,3 +247,6 @@ MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versi
 | `MOLA_KERNEL_DATASET_UI_HAS_TIME` | `Mapper_GUI.cpp` | mola_kernel | 3.2.1 | 2026-11-17 | yes: ready to remove |
 | `MOLA_KERNEL_VIZ_HAS_CAMERA_ORIENTATION` | `Mapper_GUI.cpp` | mola_kernel | 3.6.0 | 2026-11-17 | no: jazzy (3.4.0), kilted (3.5.0), lyrical (3.3.0) |
 | `MRPT_VERSION >= 0x030602` | `module/src/mrpt_gtsam_compat.h` | MRPT | 3.6.2 | 2026-11-06 | no: lyrical (3.3.1) |
+| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT` | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
+| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
+| `__has_include(<mp2p_icp/keyframe_metadata.h>)`, `MP2P_ICP_HAS_KEYFRAME_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mp2p_icp | mp2p_icp 3.3.0 (unreleased) | 2026-11-30 | no |

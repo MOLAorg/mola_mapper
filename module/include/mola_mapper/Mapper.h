@@ -45,7 +45,18 @@
 #include <mrpt/obs/CSensoryFrame.h>
 #include <mrpt/poses/CPose3D.h>
 
+#if __has_include(<mp2p_icp/keyframe_metadata.h>)
+#include <mp2p_icp/keyframe_metadata.h>
+#endif
+
+/** Defined when the mapper keeps the keyframe metadata of other modules
+ *  (SharedKeyframeMap::set_keyframe_metadata()) and saves it. */
+#if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA) && defined(MP2P_ICP_HAS_KEYFRAME_METADATA)
+#define MOLA_MAPPER_HAS_KEYFRAME_METADATA 1
+#endif
+
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <future>
@@ -124,6 +135,28 @@ public:
   void onNewObservation(const CObservation::ConstPtr & o) override;
   std::optional<KeyFrameID> requestInsertKeyframe(const KeyframeInsertRequest & req) override;
   void getDiagnostics(std::vector<mola::DiagnosticStatusMsg> & status) override;
+#if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT)
+  /** The keyframes with their current estimates (map frame), for modules that
+   *  annotate the map: the poses revision changes after each solve, the map is
+   *  final after the end-of-run passes of finalize(), and its file is
+   *  `output_simplemap`. Copies under the state lock only. */
+  [[nodiscard]] std::optional<KeyframeMapSnapshot> keyframe_map_snapshot(
+    KeyFrameID firstId) const override;
+#endif
+#if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
+  /** Keyframe metadata entries from other modules (the contract is in
+   *  SharedKeyframeMap::set_keyframe_metadata()), merged into each keyframe's
+   *  metadata comment in the saved simplemap (and simple_map()), next to what
+   *  the front end put there; a key the front end's comment already has is
+   *  kept as it is. finalize() waits, if there is a simplemap output, until
+   *  every registered key got its last values, or until no write came for
+   *  `keyframe_metadata_timeout`. Refused once finalize() has started saving,
+   *  before initialize(), for invalid keys and for unknown keyframe ids. Not
+   *  recorded by `record_input`. */
+  bool set_keyframe_metadata(
+    const std::string & key, const std::map<KeyFrameID, mrpt::containers::yaml> & values,
+    bool lastValues) override;
+#endif
   /** @} */
 
 #if defined(MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS)
@@ -302,6 +335,35 @@ private:
   std::map<std::string, std::size_t> chain_last_keyframe_;
   std::map<std::string, std::size_t> chain_ids_;
   bool finalized_ = false;
+  /// Solves that changed the keyframe poses (see keyframe_map_snapshot()).
+  std::uint64_t poses_revision_ = 0;
+  /// No more keyframes nor solves: the end-of-run passes of finalize() are done.
+  bool map_final_ = false;
+  /// initialize() is done (snapshots and metadata are refused before)
+  bool initialized_ = false;
+  /// params_.output_simplemap, for other threads
+  std::string map_file_;
+  /** @} */
+
+  /** @name Keyframe metadata from other modules (set_keyframe_metadata())
+     * @{ */
+  using KeyframeMetadata = std::map<KeyFrameID, std::map<std::string, mrpt::containers::yaml>>;
+  mutable std::mutex kf_metadata_mtx_;
+  std::condition_variable kf_metadata_cv_;
+  KeyframeMetadata kf_metadata_;
+  /// Keys written, and those whose writer sent its last values:
+  std::set<std::string> kf_metadata_keys_;
+  std::set<std::string> kf_metadata_last_;
+  /// Set when finalize() starts saving: later writes would not be saved
+  bool kf_metadata_closed_ = false;
+  /// Time of the last write, for the inactivity timeout of the final wait
+  std::chrono::steady_clock::time_point kf_metadata_last_write_;
+  /// Keyframes whose metadata could not be merged, already reported once
+  mutable std::atomic_bool kf_metadata_merge_warned_{false};
+  mutable std::atomic_bool kf_metadata_kept_warned_{false};
+  [[nodiscard]] KeyframeMetadata keyframe_metadata_copy() const;
+  /// At the end of the run: until every writer sent its last values, or the timeout.
+  void wait_for_keyframe_metadata();
   /** @} */
 
   enum class AttachResult
@@ -438,7 +500,8 @@ private:
   void publish_georeference(const mola::Georeferencing & g);
   void save_outputs();
   void save_state_estimator_outputs(const std::vector<Keyframe> & kfs);
-  [[nodiscard]] static mrpt::maps::CSimpleMap to_simple_map(const std::vector<Keyframe> & kfs);
+  [[nodiscard]] mrpt::maps::CSimpleMap to_simple_map(
+    const std::vector<Keyframe> & kfs, const KeyframeMetadata & metadata) const;
 };
 
 }  // namespace mola::mapper

@@ -435,13 +435,22 @@ with an environment variable (shown in parentheses below).
       output_state_estimator_tum: ""            # (MOLA_MAPPER_OUTPUT_SE_TUM)
       output_state_estimator_georeference: ""   # (MOLA_MAPPER_OUTPUT_SE_GEOREF)
       output_graph_input: ""                    # (MOLA_MAPPER_OUTPUT_GRAPH_INPUT)
+      keyframe_metadata_timeout: 30.0           # [s] (MOLA_MAPPER_KEYFRAME_METADATA_TIMEOUT)
 
    * ``output_tum_trajectory``: optimized keyframe poses in ``{map}``, in
      `TUM format <https://github.com/MichaelGrupp/evo/wiki/Formats#tum---tum-rgb-d-dataset-trajectory-format>`_
      (``timestamp tx ty tz qx qy qz qw``), compatible with
      `evo <https://github.com/MichaelGrupp/evo>`_.
    * ``output_simplemap``: ``mrpt::maps::CSimpleMap`` with the optimized
-     keyframes and all their observations.
+     keyframes and all their observations. The
+     `keyframe metadata <https://docs.mola-slam.org/latest/simplemap-keyframe-metadata.html>`_
+     of each keyframe holds the entries of the odometry plus those any module
+     sets through ``SharedKeyframeMap::set_keyframe_metadata()`` while mapping
+     (e.g. ``place``); an entry the odometry already wrote is kept. Before
+     saving, the mapper waits until every module that registered a key sent its
+     last values, or until no write came for ``keyframe_metadata_timeout``
+     seconds (0: no wait). It does not wait without a simplemap output. Keys
+     must be registered before it starts saving; later calls are refused.
    * ``output_georeference``: YAML with the datum, ``T_enu_to_map`` and its sigmas.
    * ``output_loop_closures``: one edge per line.
    * ``output_state_estimator_*``: the trajectory and geo-reference of the state

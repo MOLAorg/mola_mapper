@@ -270,6 +270,10 @@ struct Parameters
   std::string output_tum_trajectory;
   /// Simplemap with the optimized keyframes and all their observations.
   std::string output_simplemap;
+  /** Inactivity timeout [s] of the wait, at the end of the run, for the last
+   *  keyframe metadata values of other modules before saving the simplemap:
+   *  every write restarts it. 0: no wait. */
+  double keyframe_metadata_timeout = 30.0;
   /// Geo-reference (YAML: datum, T_enu_to_map and its covariance).
   std::string output_georeference;
   /// Loop closure edges, one per line: "kf_from kf_to x y z yaw pitch roll".

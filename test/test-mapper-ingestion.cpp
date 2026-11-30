@@ -26,6 +26,7 @@
 #include <mrpt/core/exceptions.h>
 #include <mrpt/core/format.h>
 #include <mrpt/math/wrap2pi.h>
+#include <mrpt/obs/CObservationComment.h>
 #include <mrpt/obs/CObservationGPS.h>
 #include <mrpt/obs/CObservationIMU.h>
 #include <mrpt/obs/CObservationImage.h>
@@ -433,6 +434,82 @@ void test_keyframe_map_snapshot()
 }
 #endif
 
+#if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
+/** Keyframe metadata from other modules is merged into the front end's comment,
+ *  which is kept byte for byte; finalize() waits for the last values. */
+void test_keyframe_metadata()
+{
+  const std::string dir = mrpt::system::getTempFileName() + "_mapper_metadata";
+  ASSERT_(mrpt::system::createDirectory(dir));
+  const std::string smFile = dir + "/map.simplemap";
+  auto m = make_mapper("  output_simplemap: \"" + smFile + "\"\n");
+  const std::string frontEnd = "frame_bbox_min: '[-1 -1 -1]'\nframe_bbox_max: '[1 1 1]'\n";
+  for (int i = 0; i < 3; i++) {
+    mola::SharedKeyframeMap::KeyframeInsertRequest req;
+    req.timestamp = at(i);
+    req.source_frame_id = "lidar_odom_kf";
+    req.pose_in_source.mean = CPose3D(i, 0, 0, 0, 0, 0);
+    req.pose_in_source.cov.setDiagonal(1e-6);
+    if (i != 2) {
+      auto c = mrpt::obs::CObservationComment::Create();
+      c->timestamp = at(i);
+      c->sensorLabel = "metadata";
+      c->text = frontEnd;
+      req.observations.insert(c);
+    }
+    ASSERT_(m->requestInsertKeyframe(req).has_value());
+  }
+  mola::SharedKeyframeMap & map = *m;
+  const auto place = [](int id) {
+    mrpt::containers::yaml y = mrpt::containers::yaml::Map();
+    y["id"] = id;
+    return y;
+  };
+  ASSERT_(map.set_keyframe_metadata("place", {{0, place(7)}, {1, place(7)}, {2, place(8)}}, false));
+  ASSERT_(map.set_keyframe_metadata("place", {{1, mrpt::containers::yaml()}}, false));
+
+  const auto check = [&](const mrpt::maps::CSimpleMap & sm, int lastId) {
+    ASSERT_EQUAL_(sm.size(), 3UL);
+    const auto c0 = mp2p_icp::find_keyframe_metadata_obs(*sm.get(0).sf);
+    ASSERT_(c0);
+    ASSERT_EQUAL_(c0->text.substr(0, frontEnd.size()), frontEnd);
+    ASSERT_EQUAL_(
+      mp2p_icp::get_keyframe_metadata(*sm.get(0).sf).value()["place"]["id"].as<int>(), 7);
+    // Removed: only the front end's entries
+    ASSERT_EQUAL_(mp2p_icp::find_keyframe_metadata_obs(*sm.get(1).sf)->text, frontEnd);
+    // Without a comment of its own: a new one, at the keyframe time
+    const auto c2 = mp2p_icp::find_keyframe_metadata_obs(*sm.get(2).sf);
+    ASSERT_(c2);
+    ASSERT_NEAR_(mrpt::Clock::toDouble(c2->timestamp) - T0, 2.0, 1e-6);
+    ASSERT_EQUAL_(
+      mp2p_icp::get_keyframe_metadata(*sm.get(2).sf).value()["place"]["id"].as<int>(), lastId);
+  };
+  check(m->simple_map(), 8);
+
+  // The writer sends its last values once the map is final; finalize() waits
+  std::thread writer([&] {
+    for (int k = 0; k < 500; k++) {
+      if (map.keyframe_map_snapshot(3)->is_final) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        map.set_keyframe_metadata("place", {{2, place(9)}}, true);
+        return;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+  });
+  m->finalize();
+  writer.join();
+  mrpt::maps::CSimpleMap saved;
+  ASSERT_(saved.loadFromFile(smFile));
+  check(saved, 9);
+  // The keyframe observations in the map itself are not changed:
+  const auto snap = map.keyframe_map_snapshot(0);
+  ASSERT_EQUAL_(mp2p_icp::find_keyframe_metadata_obs(snap->observations.at(0))->text, frontEnd);
+  mrpt::system::deleteFilesInDirectory(dir, true);
+  std::cout << "Keyframe metadata   OK\n";
+}
+#endif
+
 /** Wheel odometry increments between keyframes: keyframes ahead of the readings
  *  wait for them, in order; duplicated or unordered readings are ignored; gaps
  *  leave no increment; a long standstill without keyframes keeps the readings
@@ -550,6 +627,9 @@ int main()
     test_wheel_odometry_attachment();
 #if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT)
     test_keyframe_map_snapshot();
+#endif
+#if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
+    test_keyframe_metadata();
 #endif
     std::cout << "All tests passed.\n";
     return 0;

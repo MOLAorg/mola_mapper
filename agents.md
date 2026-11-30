@@ -110,6 +110,12 @@ scripts/mola-mapper-gui-dataset   <profile> <args>: mola_lidar_odometry dataset 
   has it): all poses in `{map}`, `poses_revision_` (+1 per solve), the observations from a given
   id (shallow), final once finalize()'s solves and loop passes are done, `output_simplemap` as
   the map file. Copied under `state_mtx_` only.
+- Keyframe metadata from other modules (`set_keyframe_metadata()`, if the kernel and mp2p_icp
+  have it): kept per keyframe and key under `kf_metadata_mtx_` (never nested in `state_mtx_`),
+  merged at save time into each keyframe's metadata comment with `mp2p_icp::set_keyframe_metadata()`
+  on a copy, so the front end's keys stay byte for byte (docs page
+  `simplemap-keyframe-metadata`: keep the keys you do not know). finalize() waits up to
+  `keyframe_metadata_timeout` for every written key's `lastValues`.
 
 ## Global graph (GlobalGraph.cpp)
 

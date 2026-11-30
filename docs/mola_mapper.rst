@@ -441,7 +441,12 @@ with an environment variable (shown in parentheses below).
      (``timestamp tx ty tz qx qy qz qw``), compatible with
      `evo <https://github.com/MichaelGrupp/evo>`_.
    * ``output_simplemap``: ``mrpt::maps::CSimpleMap`` with the optimized
-     keyframes and all their observations.
+     keyframes and all their observations. The
+     `keyframe metadata <https://docs.mola-slam.org/latest/simplemap-keyframe-metadata.html>`_
+     of each keyframe holds the entries of the odometry plus those other modules
+     set through ``SharedKeyframeMap::set_keyframe_metadata()`` (e.g. the
+     ``place`` of a live place partition). Before saving, the mapper waits up to
+     ``keyframe_metadata_timeout`` (30 s) for their last values.
    * ``output_georeference``: YAML with the datum, ``T_enu_to_map`` and its sigmas.
    * ``output_loop_closures``: one edge per line.
    * ``output_state_estimator_*``: the trajectory and geo-reference of the state

@@ -995,20 +995,86 @@ std::optional<mola::SharedKeyframeMap::KeyframeMapSnapshot> Mapper::keyframe_map
 }
 #endif
 
-mrpt::maps::CSimpleMap Mapper::simple_map() const
+#if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
+bool Mapper::set_keyframe_metadata(
+  const std::string & key, const std::map<KeyFrameID, mrpt::containers::yaml> & values,
+  bool lastValues)
 {
-  auto lck = mrpt::lockHelper(state_mtx_);
-  return to_simple_map(keyframes_);
+  if (key.empty()) {
+    return false;
+  }
+  {
+    auto lck = mrpt::lockHelper(kf_metadata_mtx_);
+    for (const auto & [id, v] : values) {
+      if (!v.isNullNode()) {
+        kf_metadata_[id][key] = v;
+      } else if (const auto it = kf_metadata_.find(id); it != kf_metadata_.end()) {
+        it->second.erase(key);
+      }
+    }
+    kf_metadata_keys_.insert(key);
+    if (lastValues) {
+      kf_metadata_last_.insert(key);
+    }
+  }
+  kf_metadata_cv_.notify_all();
+  return true;
+}
+#endif
+
+Mapper::KeyframeMetadata Mapper::keyframe_metadata_copy() const
+{
+  auto lck = mrpt::lockHelper(kf_metadata_mtx_);
+  return kf_metadata_;
 }
 
-mrpt::maps::CSimpleMap Mapper::to_simple_map(const std::vector<Keyframe> & kfs)
+void Mapper::wait_for_keyframe_metadata()
+{
+  std::unique_lock<std::mutex> lk(kf_metadata_mtx_);
+  const auto allLast = [this] {
+    return std::includes(
+      kf_metadata_last_.begin(), kf_metadata_last_.end(), kf_metadata_keys_.begin(),
+      kf_metadata_keys_.end());
+  };
+  if (allLast()) {
+    return;
+  }
+  MRPT_LOG_INFO_STREAM(
+    "Waiting up to " << params_.keyframe_metadata_timeout
+                     << " s for the last keyframe metadata of other modules");
+  const bool done = kf_metadata_cv_.wait_for(
+    lk, std::chrono::duration<double>(std::max(0.0, params_.keyframe_metadata_timeout)), allLast);
+  if (!done) {
+    MRPT_LOG_WARN(
+      "Not every module sent its last keyframe metadata in time: saving the values sent so far");
+  }
+}
+
+mrpt::maps::CSimpleMap Mapper::simple_map() const
+{
+  const auto metadata = keyframe_metadata_copy();
+  auto lck = mrpt::lockHelper(state_mtx_);
+  return to_simple_map(keyframes_, metadata);
+}
+
+mrpt::maps::CSimpleMap Mapper::to_simple_map(
+  const std::vector<Keyframe> & kfs, [[maybe_unused]] const KeyframeMetadata & metadata)
 {
   mrpt::maps::CSimpleMap sm;
-  for (const auto & kf : kfs) {
+  for (std::size_t i = 0; i < kfs.size(); i++) {
+    const auto & kf = kfs[i];
     auto sf = std::make_shared<mrpt::obs::CSensoryFrame>(kf.observations);
     for (const auto & o : *kf.aux) {
       sf->insert(o);
     }
+#if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
+    // Merged into the metadata comment of the front end (a modified copy):
+    if (const auto it = metadata.find(i); it != metadata.end()) {
+      for (const auto & [key, value] : it->second) {
+        mp2p_icp::set_keyframe_metadata(*sf, key, value, kf.stamp);
+      }
+    }
+#endif
     sm.insert(mrpt::poses::CPose3DPDFGaussian::Create(kf.pose_in_map), sf);
   }
   return sm;
@@ -1104,6 +1170,7 @@ void Mapper::finalize()
       w.wait();
     }
   });
+  wait_for_keyframe_metadata();
   save_outputs();
 }
 
@@ -1176,7 +1243,7 @@ void Mapper::save_outputs()
 
   if (!params_.output_simplemap.empty()) {
     guarded(*this, "Saving the simplemap", [&] {
-      const auto sm = to_simple_map(kfs);
+      const auto sm = to_simple_map(kfs, keyframe_metadata_copy());
       if (sm.saveToFile(params_.output_simplemap)) {
         MRPT_LOG_INFO_STREAM(
           "Saved the simplemap (" << sm.size() << " keyframes) to " << params_.output_simplemap);

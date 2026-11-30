@@ -45,6 +45,16 @@
 #include <mrpt/obs/CSensoryFrame.h>
 #include <mrpt/poses/CPose3D.h>
 
+#if __has_include(<mp2p_icp/keyframe_metadata.h>)
+#include <mp2p_icp/keyframe_metadata.h>
+#endif
+
+/** Defined when the mapper keeps the keyframe metadata of other modules
+ *  (SharedKeyframeMap::set_keyframe_metadata()) and saves it. */
+#if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA) && defined(MP2P_ICP_HAS_KEYFRAME_METADATA)
+#define MOLA_MAPPER_HAS_KEYFRAME_METADATA 1
+#endif
+
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -131,6 +141,15 @@ public:
    *  `output_simplemap`. Copies under the state lock only. */
   [[nodiscard]] std::optional<KeyframeMapSnapshot> keyframe_map_snapshot(
     KeyFrameID firstId) const override;
+#endif
+#if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
+  /** Keyframe metadata entries from other modules, merged into each keyframe's
+   *  metadata comment in the saved simplemap (and simple_map()), next to what
+   *  the front end put there. finalize() waits up to
+   *  `keyframe_metadata_timeout` for the last values of every key written. */
+  bool set_keyframe_metadata(
+    const std::string & key, const std::map<KeyFrameID, mrpt::containers::yaml> & values,
+    bool lastValues) override;
 #endif
   /** @} */
 
@@ -316,6 +335,20 @@ private:
   bool map_final_ = false;
   /** @} */
 
+  /** @name Keyframe metadata from other modules (set_keyframe_metadata())
+     * @{ */
+  using KeyframeMetadata = std::map<KeyFrameID, std::map<std::string, mrpt::containers::yaml>>;
+  mutable std::mutex kf_metadata_mtx_;
+  std::condition_variable kf_metadata_cv_;
+  KeyframeMetadata kf_metadata_;
+  /// Keys written, and those whose writer sent its last values:
+  std::set<std::string> kf_metadata_keys_;
+  std::set<std::string> kf_metadata_last_;
+  [[nodiscard]] KeyframeMetadata keyframe_metadata_copy() const;
+  /// At the end of the run: until every writer sent its last values, or the timeout.
+  void wait_for_keyframe_metadata();
+  /** @} */
+
   enum class AttachResult
   {
     Attached,
@@ -450,7 +483,8 @@ private:
   void publish_georeference(const mola::Georeferencing & g);
   void save_outputs();
   void save_state_estimator_outputs(const std::vector<Keyframe> & kfs);
-  [[nodiscard]] static mrpt::maps::CSimpleMap to_simple_map(const std::vector<Keyframe> & kfs);
+  [[nodiscard]] static mrpt::maps::CSimpleMap to_simple_map(
+    const std::vector<Keyframe> & kfs, const KeyframeMetadata & metadata);
 };
 
 }  // namespace mola::mapper

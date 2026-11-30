@@ -1393,13 +1393,11 @@ void Mapper::save_state_estimator_outputs(const std::vector<Keyframe> & kfs)
         "The state estimator returned no trajectory (smoother: keep_finalized_trajectory?)");
     }
   }
-#if defined(MOLA_KERNEL_NAVSTATE_FILTER_HAS_GEO_REFERENCE)
   if (!params_.output_state_estimator_georeference.empty()) {
     if (const auto g = se->get_geo_reference(); g) {
       save_georeference(*g, params_.output_state_estimator_georeference);
     }
   }
-#endif
 }
 
 }  // namespace mola::mapper

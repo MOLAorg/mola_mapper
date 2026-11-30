@@ -124,6 +124,14 @@ public:
   void onNewObservation(const CObservation::ConstPtr & o) override;
   std::optional<KeyFrameID> requestInsertKeyframe(const KeyframeInsertRequest & req) override;
   void getDiagnostics(std::vector<mola::DiagnosticStatusMsg> & status) override;
+#if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT)
+  /** The keyframes with their current estimates (map frame), for modules that
+   *  annotate the map: the poses revision changes after each solve, the map is
+   *  final after the end-of-run passes of finalize(), and its file is
+   *  `output_simplemap`. Copies under the state lock only. */
+  [[nodiscard]] std::optional<KeyframeMapSnapshot> keyframe_map_snapshot(
+    KeyFrameID firstId) const override;
+#endif
   /** @} */
 
 #if defined(MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS)
@@ -302,6 +310,10 @@ private:
   std::map<std::string, std::size_t> chain_last_keyframe_;
   std::map<std::string, std::size_t> chain_ids_;
   bool finalized_ = false;
+  /// Solves that changed the keyframe poses (see keyframe_map_snapshot()).
+  std::uint64_t poses_revision_ = 0;
+  /// No more keyframes nor solves: the end-of-run passes of finalize() are done.
+  bool map_final_ = false;
   /** @} */
 
   enum class AttachResult

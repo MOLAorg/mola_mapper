@@ -398,6 +398,41 @@ void test_outputs_survive_a_failing_one()
   std::cout << "Outputs survive a failing one   OK\n";
 }
 
+#if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT)
+/** The snapshot has every keyframe pose and the observations from the id asked
+ *  for; solves change the revision; the map is final after finalize(). */
+void test_keyframe_map_snapshot()
+{
+  auto m = make_mapper("  output_simplemap: \"/nonexistent_dir_mola_mapper/map.simplemap\"\n");
+  for (int i = 0; i < 4; i++) {
+    insert_keyframe(*m, i, CPose3D(i, 0, 0, 0, 0, 0));
+  }
+  const mola::SharedKeyframeMap & map = *m;
+  const auto s0 = map.keyframe_map_snapshot(1);
+  ASSERT_(s0.has_value());
+  ASSERT_EQUAL_(s0->poses.size(), 4UL);
+  ASSERT_EQUAL_(s0->timestamps.size(), 4UL);
+  ASSERT_EQUAL_(s0->first_id, 1UL);
+  ASSERT_EQUAL_(s0->observations.size(), 3UL);
+  ASSERT_(!s0->is_final);
+  ASSERT_EQUAL_(s0->map_file, std::string("/nonexistent_dir_mola_mapper/map.simplemap"));
+  ASSERT_NEAR_(mrpt::Clock::toDouble(s0->timestamps[2]) - T0, 2.0, 1e-6);
+  ASSERT_NEAR_(s0->poses[3].x(), 3.0, 1e-9);
+  ASSERT_(map.keyframe_map_snapshot(4)->observations.empty());
+
+  m->optimize_now();
+  const auto s1 = map.keyframe_map_snapshot(4);
+  ASSERT_GT_(s1->poses_revision, s0->poses_revision);
+  ASSERT_(!s1->is_final);
+
+  m->finalize();
+  const auto s2 = map.keyframe_map_snapshot(4);
+  ASSERT_(s2->is_final);
+  ASSERT_GE_(s2->poses_revision, s1->poses_revision);
+  std::cout << "Keyframe map snapshot   OK\n";
+}
+#endif
+
 /** Wheel odometry increments between keyframes: keyframes ahead of the readings
  *  wait for them, in order; duplicated or unordered readings are ignored; gaps
  *  leave no increment; a long standstill without keyframes keeps the readings
@@ -513,6 +548,9 @@ int main()
     test_unknown_robust_kernel_rejected_at_start();
     test_loop_odometry_limits_loaded();
     test_wheel_odometry_attachment();
+#if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT)
+    test_keyframe_map_snapshot();
+#endif
     std::cout << "All tests passed.\n";
     return 0;
   } catch (const std::exception & e) {

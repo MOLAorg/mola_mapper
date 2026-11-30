@@ -847,6 +847,7 @@ void Mapper::solve_global_graph()
         kf.pose_in_map = prev.pose_in_map;
       }
     }
+    poses_revision_++;
     if (r.geodetic_datum) {
       geodetic_datum_ = r.geodetic_datum;
     }
@@ -968,6 +969,32 @@ std::optional<mola::Georeferencing> Mapper::georeferencing() const
   return georef_;
 }
 
+#if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT)
+std::optional<mola::SharedKeyframeMap::KeyframeMapSnapshot> Mapper::keyframe_map_snapshot(
+  KeyFrameID firstId) const
+{
+  KeyframeMapSnapshot s;
+  s.first_id = firstId;
+  s.map_file = params_.output_simplemap;
+  auto lck = mrpt::lockHelper(state_mtx_);
+  s.poses_revision = poses_revision_;
+  s.is_final = map_final_;
+  s.poses.reserve(keyframes_.size());
+  s.timestamps.reserve(keyframes_.size());
+  for (const auto & kf : keyframes_) {
+    s.poses.push_back(kf.pose_in_map);
+    s.timestamps.push_back(kf.stamp);
+  }
+  if (firstId < keyframes_.size()) {
+    s.observations.reserve(keyframes_.size() - firstId);
+    for (std::size_t i = firstId; i < keyframes_.size(); i++) {
+      s.observations.push_back(keyframes_[i].observations);
+    }
+  }
+  return s;
+}
+#endif
+
 mrpt::maps::CSimpleMap Mapper::simple_map() const
 {
   auto lck = mrpt::lockHelper(state_mtx_);
@@ -1058,6 +1085,10 @@ void Mapper::finalize()
       }
       guarded(*this, "Final solve", [this] { optimize_now(); });
     }
+  }
+  {
+    auto lck = mrpt::lockHelper(state_mtx_);
+    map_final_ = true;
   }
   // The images still waiting for a possibly closer one, and all the image
   // files written before the simplemap that refers to them:

@@ -106,6 +106,10 @@ scripts/mola-mapper-gui-dataset   <profile> <args>: mola_lidar_odometry dataset 
   `wheel_odom_max_gap`: none); once a first reading has arrived, keyframes the readings do not
   reach yet wait, in order (`pending_wheel_odom_`). Default label `odom_wheels` (launch files). Recorded; saved as `<prefix>.wheel_odom.txt` with the graph input.
 - The bias sources are queried before taking `state_mtx_`.
+- Read access for other modules (`SharedKeyframeMap::keyframe_map_snapshot()`, if the kernel
+  has it): all poses in `{map}`, `poses_revision_` (+1 per solve), the observations from a given
+  id (shallow), final once finalize()'s solves and loop passes are done, `output_simplemap` as
+  the map file. Copied under `state_mtx_` only.
 
 ## Global graph (GlobalGraph.cpp)
 

@@ -113,9 +113,13 @@ scripts/mola-mapper-gui-dataset   <profile> <args>: mola_lidar_odometry dataset 
 - Keyframe metadata from other modules (`set_keyframe_metadata()`, if the kernel and mp2p_icp
   have it): kept per keyframe and key under `kf_metadata_mtx_` (never nested in `state_mtx_`),
   merged at save time into each keyframe's metadata comment with `mp2p_icp::set_keyframe_metadata()`
-  on a copy, so the front end's keys stay byte for byte (docs page
-  `simplemap-keyframe-metadata`: keep the keys you do not know). finalize() waits up to
-  `keyframe_metadata_timeout` for every written key's `lastValues`.
+  on a copy, so the front end's keys stay as written (docs page `simplemap-keyframe-metadata`:
+  keep the keys you do not know); a keyframe whose comment cannot be merged is saved as it was.
+  An empty call registers a key; finalize() waits, with a simplemap output, until every
+  registered key sent `lastValues`, with an inactivity timeout (`keyframe_metadata_timeout`,
+  restarted by every write); later writes are refused. Snapshots and metadata are refused
+  before initialize() (`initialized_`, `map_file_` under `state_mtx_`). These writes are not
+  recorded by `record_input`.
 
 ## Global graph (GlobalGraph.cpp)
 

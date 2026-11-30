@@ -39,6 +39,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <thread>
@@ -497,8 +498,15 @@ void test_keyframe_metadata()
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
   });
-  m->finalize();
-  writer.join();
+  {
+    // The writer thread is joined whatever finalize() does
+    struct Joiner
+    {
+      std::thread & t;
+      ~Joiner() { t.join(); }
+    } joiner{writer};
+    m->finalize();
+  }
   // Too late: the map was saved
   ASSERT_(!map.set_keyframe_metadata("late", {{0, place(1)}}, true));
   mrpt::maps::CSimpleMap saved;
@@ -509,6 +517,140 @@ void test_keyframe_metadata()
   ASSERT_EQUAL_(mp2p_icp::find_keyframe_metadata_obs(snap->observations.at(0))->text, frontEnd);
   mrpt::system::deleteFilesInDirectory(dir, true);
   std::cout << "Keyframe metadata   OK\n";
+}
+
+/** The end-of-run contract of set_keyframe_metadata(): registration, first
+ *  values after the map is final, the inactivity timeout, bad input. */
+void test_keyframe_metadata_contract()
+{
+  using mrpt::containers::yaml;
+  const std::string dir = mrpt::system::getTempFileName() + "_mapper_metadata_contract";
+  ASSERT_(mrpt::system::createDirectory(dir));
+  const auto value = [](int v) { return yaml(v); };
+  const auto savedValue = [](const std::string & file, std::size_t k, const std::string & key) {
+    mrpt::maps::CSimpleMap sm;
+    ASSERT_(sm.loadFromFile(file));
+    const auto md = mp2p_icp::get_keyframe_metadata(*sm.get(k).sf);
+    return (md && md->has(key)) ? std::optional<int>((*md)[key].as<int>()) : std::nullopt;
+  };
+  const auto seconds = [](const auto & f) {
+    const auto t0 = std::chrono::steady_clock::now();
+    f();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  };
+
+  // Before initialize(): nothing
+  {
+    mola::mapper::Mapper m;
+    const mola::SharedKeyframeMap & map = m;
+    ASSERT_(!map.keyframe_map_snapshot(0).has_value());
+    ASSERT_(!m.set_keyframe_metadata("place", {}, false));
+  }
+
+  // Registered early, first values after the map is final: saved
+  {
+    const std::string f = dir + "/late_first.simplemap";
+    auto m = make_mapper("  output_simplemap: \"" + f + "\"\n");
+    for (int i = 0; i < 2; i++) {
+      insert_keyframe(*m, i, CPose3D(i, 0, 0, 0, 0, 0));
+    }
+    mola::SharedKeyframeMap & map = *m;
+    // Invalid keys, unknown keyframes:
+    ASSERT_(!map.set_keyframe_metadata("", {}, false));
+    ASSERT_(!map.set_keyframe_metadata("bad key", {}, false));
+    ASSERT_(!map.set_keyframe_metadata("version", {}, false));
+    ASSERT_(!map.set_keyframe_metadata("a", {{2, value(1)}}, false));
+    ASSERT_(map.set_keyframe_metadata("a", {}, false));  // registers the key
+    std::thread writer([&] {
+      while (!map.keyframe_map_snapshot(2)->is_final) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      map.set_keyframe_metadata("a", {{1, value(5)}}, true);
+    });
+    struct Joiner
+    {
+      std::thread & t;
+      ~Joiner() { t.join(); }
+    } joiner{writer};
+    m->finalize();
+    ASSERT_EQUAL_(savedValue(f, 1, "a").value(), 5);
+  }
+
+  // A writer that never sends its last values: saved after the inactivity
+  // timeout, which every write restarts
+  {
+    const std::string f = dir + "/timeout.simplemap";
+    auto m = make_mapper("  output_simplemap: \"" + f + "\"\n  keyframe_metadata_timeout: 0.3\n");
+    for (int i = 0; i < 2; i++) {
+      insert_keyframe(*m, i, CPose3D(i, 0, 0, 0, 0, 0));
+    }
+    mola::SharedKeyframeMap & map = *m;
+    ASSERT_(map.set_keyframe_metadata("b", {{0, value(1)}}, false));
+    // Writes every 0.1 s for 1 s keep the map waiting:
+    std::thread writer([&] {
+      while (!map.keyframe_map_snapshot(2)->is_final) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      }
+      for (int k = 2; k <= 11; k++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        map.set_keyframe_metadata("b", {{0, value(k)}}, false);
+      }
+    });
+    double waited = 0;
+    {
+      struct Joiner
+      {
+        std::thread & t;
+        ~Joiner() { t.join(); }
+      } joiner{writer};
+      waited = seconds([&] { m->finalize(); });
+    }
+    std::cout << "  waited " << waited << " s for a writer that never finished\n";
+    ASSERT_GT_(waited, 0.9);
+    ASSERT_LT_(waited, 5.0);
+    ASSERT_EQUAL_(savedValue(f, 0, "b").value(), 11);
+    // Later writes are refused
+    ASSERT_(!map.set_keyframe_metadata("b", {{0, value(12)}}, true));
+  }
+
+  // One comment that cannot be merged does not lose the map; a key the
+  // front end wrote is kept; no simplemap output: no wait
+  {
+    const std::string f = dir + "/bad_comment.simplemap";
+    auto m = make_mapper("  output_simplemap: \"" + f + "\"\n");
+    for (int i = 0; i < 3; i++) {
+      mola::SharedKeyframeMap::KeyframeInsertRequest req;
+      req.timestamp = at(i);
+      req.source_frame_id = "lidar_odom_kf";
+      req.pose_in_source.mean = CPose3D(i, 0, 0, 0, 0, 0);
+      req.pose_in_source.cov.setDiagonal(1e-6);
+      auto c = mrpt::obs::CObservationComment::Create();
+      c->timestamp = at(i);
+      c->sensorLabel = "metadata";
+      c->text = i == 1 ? "- not\n- a map\n" : "front: 1\n";
+      req.observations.insert(c);
+      ASSERT_(m->requestInsertKeyframe(req).has_value());
+    }
+    mola::SharedKeyframeMap & map = *m;
+    ASSERT_(map.set_keyframe_metadata("c", {{0, value(7)}, {1, value(7)}, {2, value(7)}}, true));
+    ASSERT_(map.set_keyframe_metadata("front", {{0, value(9)}}, true));
+    m->finalize();
+    ASSERT_EQUAL_(savedValue(f, 0, "c").value(), 7);
+    ASSERT_EQUAL_(savedValue(f, 0, "front").value(), 1);
+    ASSERT_EQUAL_(savedValue(f, 2, "c").value(), 7);
+    mrpt::maps::CSimpleMap sm;
+    ASSERT_(sm.loadFromFile(f));
+    ASSERT_EQUAL_(
+      mp2p_icp::find_keyframe_metadata_obs(*sm.get(1).sf)->text, std::string("- not\n- a map\n"));
+
+    auto noOutput = make_mapper("  keyframe_metadata_timeout: 60\n");
+    insert_keyframe(*noOutput, 0, CPose3D());
+    ASSERT_(noOutput->set_keyframe_metadata("d", {}, false));
+    ASSERT_LT_(seconds([&] { noOutput->finalize(); }), 10.0);
+  }
+  mrpt::system::deleteFilesInDirectory(dir, true);
+  std::cout << "Keyframe metadata contract   OK\n";
 }
 #endif
 
@@ -632,6 +774,7 @@ int main()
 #endif
 #if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
     test_keyframe_metadata();
+    test_keyframe_metadata_contract();
 #endif
     std::cout << "All tests passed.\n";
     return 0;

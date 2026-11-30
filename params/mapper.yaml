@@ -183,6 +183,9 @@ params:
   output_state_estimator_tum: "${MOLA_MAPPER_OUTPUT_SE_TUM|}"
   output_state_estimator_georeference: "${MOLA_MAPPER_OUTPUT_SE_GEOREF|}"
   output_graph_input: "${MOLA_MAPPER_OUTPUT_GRAPH_INPUT|}"
+  # Before saving the simplemap, wait for the last keyframe metadata values of
+  # other modules until no write came for this long [s] (0: no wait):
+  keyframe_metadata_timeout: ${MOLA_MAPPER_KEYFRAME_METADATA_TIMEOUT|30.0}
 
   # Everything the mapper receives, to replay the run exactly with mola-mapper-cli
   # (a gzip-compressed MRPT archive; empty: not recorded):

@@ -34,6 +34,7 @@
 
 #include <Eigen/Dense>
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -197,6 +198,11 @@ void Mapper::initialize(const mrpt::containers::yaml & cfg)
     << ", wheel odometry=" << (use_wheel_odom_input_ ? params_.wheel_odom_sensor_labels_re : "none")
     << ", images=" << (use_image_input_ ? params_.image_sensor_labels_re : "none")
     << ", loop closure=" << (params_.loop_closure_enabled ? "on" : "off"));
+  {
+    auto lck = mrpt::lockHelper(state_mtx_);
+    map_file_ = params_.output_simplemap;
+    initialized_ = true;
+  }
   MRPT_END
 }
 
@@ -975,8 +981,11 @@ std::optional<mola::SharedKeyframeMap::KeyframeMapSnapshot> Mapper::keyframe_map
 {
   KeyframeMapSnapshot s;
   s.first_id = firstId;
-  s.map_file = params_.output_simplemap;
   auto lck = mrpt::lockHelper(state_mtx_);
+  if (!initialized_) {
+    return std::nullopt;
+  }
+  s.map_file = map_file_;
   s.poses_revision = poses_revision_;
   s.is_final = map_final_;
   s.poses.reserve(keyframes_.size());
@@ -996,34 +1005,69 @@ std::optional<mola::SharedKeyframeMap::KeyframeMapSnapshot> Mapper::keyframe_map
 #endif
 
 #if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
+namespace
+{
+/// Metadata keys other modules may set: letters, digits and '_', not reserved
+bool valid_metadata_key(const std::string & key)
+{
+  if (key.empty() || key == "version") {
+    return false;
+  }
+  return std::all_of(key.begin(), key.end(), [](char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+  });
+}
+}  // namespace
+
 bool Mapper::set_keyframe_metadata(
   const std::string & key, const std::map<KeyFrameID, mrpt::containers::yaml> & values,
   bool lastValues)
 {
-  if (key.empty()) {
+  if (!valid_metadata_key(key)) {
+    MRPT_LOG_ERROR_STREAM("Keyframe metadata: invalid key '" << key << "'");
     return false;
   }
+  std::size_t keyframeCount = 0;
+  {
+    auto lck = mrpt::lockHelper(state_mtx_);
+    if (!initialized_) {
+      return false;
+    }
+    keyframeCount = keyframes_.size();
+  }
+  // Keyframes are only added, so ids below this count stay valid:
+  if (!values.empty() && values.rbegin()->first >= keyframeCount) {
+    MRPT_LOG_ERROR_STREAM(
+      "Keyframe metadata '" << key << "': keyframe " << values.rbegin()->first
+                            << " does not exist (" << keyframeCount << " keyframes)");
+    return false;
+  }
+  bool late = false;
   {
     auto lck = mrpt::lockHelper(kf_metadata_mtx_);
     if (kf_metadata_closed_) {
-      MRPT_LOG_ERROR_STREAM(
-        "Keyframe metadata '" << key << "' came after the map was saved: not stored");
-      return false;
-    }
-    for (const auto & [id, v] : values) {
-      if (!v.isNullNode()) {
-        kf_metadata_[id][key] = v;
-      } else if (const auto it = kf_metadata_.find(id); it != kf_metadata_.end()) {
-        it->second.erase(key);
+      late = true;
+    } else {
+      for (const auto & [id, v] : values) {
+        if (!v.isNullNode()) {
+          kf_metadata_[id][key] = v;
+        } else if (const auto it = kf_metadata_.find(id); it != kf_metadata_.end()) {
+          it->second.erase(key);
+        }
       }
-    }
-    kf_metadata_keys_.insert(key);
-    if (lastValues) {
-      kf_metadata_last_.insert(key);
+      kf_metadata_keys_.insert(key);
+      if (lastValues) {
+        kf_metadata_last_.insert(key);
+      }
+      kf_metadata_last_write_ = std::chrono::steady_clock::now();
+      kf_metadata_cv_.notify_all();
     }
   }
-  kf_metadata_cv_.notify_all();
-  return true;
+  if (late && !values.empty()) {
+    MRPT_LOG_ERROR_STREAM(
+      "Keyframe metadata '" << key << "' came after the map was saved: not stored");
+  }
+  return !late;
 }
 #endif
 
@@ -1035,37 +1079,68 @@ Mapper::KeyframeMetadata Mapper::keyframe_metadata_copy() const
 
 void Mapper::wait_for_keyframe_metadata()
 {
+  // 0: no wait; large values are clamped (an inactivity timeout, so a long
+  // one only matters for writers that stopped without saying so)
+  const double timeout = std::clamp(params_.keyframe_metadata_timeout, 0.0, 86400.0);
+  const auto inactivity = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+    std::chrono::duration<double>(timeout));
+
   std::unique_lock<std::mutex> lk(kf_metadata_mtx_);
   const auto allLast = [this] {
     return std::includes(
       kf_metadata_last_.begin(), kf_metadata_last_.end(), kf_metadata_keys_.begin(),
       kf_metadata_keys_.end());
   };
-  if (allLast()) {
+  if (params_.output_simplemap.empty() || timeout <= 0 || allLast()) {
     kf_metadata_closed_ = true;
     return;
   }
+  lk.unlock();
   MRPT_LOG_INFO_STREAM(
-    "Waiting up to " << params_.keyframe_metadata_timeout
-                     << " s for the last keyframe metadata of other modules");
-  const bool done = kf_metadata_cv_.wait_for(
-    lk, std::chrono::duration<double>(std::max(0.0, params_.keyframe_metadata_timeout)), allLast);
-  if (!done) {
-    MRPT_LOG_WARN(
-      "Not every module sent its last keyframe metadata in time: saving the values sent so far");
+    "Waiting for the last keyframe metadata of other modules (until " << timeout
+                                                                      << " s without writes)");
+  lk.lock();
+  kf_metadata_last_write_ = std::max(kf_metadata_last_write_, std::chrono::steady_clock::now());
+  bool timedOut = false;
+  while (!allLast()) {
+    const auto deadline = kf_metadata_last_write_ + inactivity;
+    if (kf_metadata_cv_.wait_until(lk, deadline, allLast)) {
+      break;
+    }
+    // Woken by the deadline: only a timeout if no write came meanwhile
+    if (std::chrono::steady_clock::now() >= kf_metadata_last_write_ + inactivity) {
+      timedOut = true;
+      break;
+    }
   }
   kf_metadata_closed_ = true;
+  std::string pending;
+  for (const auto & k : kf_metadata_keys_) {
+    if (!kf_metadata_last_.count(k)) {
+      pending += (pending.empty() ? "" : ", ") + k;
+    }
+  }
+  lk.unlock();
+  if (timedOut) {
+    MRPT_LOG_WARN_STREAM(
+      "No last keyframe metadata for '" << pending << "' (no write for " << timeout
+                                        << " s): saving the values sent so far");
+  }
 }
 
 mrpt::maps::CSimpleMap Mapper::simple_map() const
 {
   const auto metadata = keyframe_metadata_copy();
-  auto lck = mrpt::lockHelper(state_mtx_);
-  return to_simple_map(keyframes_, metadata);
+  std::vector<Keyframe> kfs;
+  {
+    auto lck = mrpt::lockHelper(state_mtx_);
+    kfs = keyframes_;
+  }
+  return to_simple_map(kfs, metadata);
 }
 
 mrpt::maps::CSimpleMap Mapper::to_simple_map(
-  const std::vector<Keyframe> & kfs, [[maybe_unused]] const KeyframeMetadata & metadata)
+  const std::vector<Keyframe> & kfs, [[maybe_unused]] const KeyframeMetadata & metadata) const
 {
   mrpt::maps::CSimpleMap sm;
   for (std::size_t i = 0; i < kfs.size(); i++) {
@@ -1076,9 +1151,36 @@ mrpt::maps::CSimpleMap Mapper::to_simple_map(
     }
 #if defined(MOLA_MAPPER_HAS_KEYFRAME_METADATA)
     // Merged into the metadata comment of the front end (a modified copy):
-    if (const auto it = metadata.find(i); it != metadata.end()) {
-      for (const auto & [key, value] : it->second) {
-        mp2p_icp::set_keyframe_metadata(*sf, key, value, kf.stamp);
+    if (const auto it = metadata.find(i); it != metadata.end() && !it->second.empty()) {
+      try {
+        const auto frontEnd = mp2p_icp::get_keyframe_metadata(*sf);
+        auto merged = std::make_shared<mrpt::obs::CSensoryFrame>(*sf);
+        mrpt::containers::yaml entries = mrpt::containers::yaml::Map();
+        for (const auto & [key, value] : it->second) {
+          if (frontEnd && frontEnd->has(key)) {
+            if (!kf_metadata_kept_warned_.exchange(true)) {
+              MRPT_LOG_WARN_STREAM(
+                "Keyframe metadata '" << key << "' of keyframe " << i
+                                      << " is already set by its front end: kept as it was "
+                                         "(reported once)");
+            }
+            continue;
+          }
+          entries[key] = value;
+        }
+        if (!entries.asMap().empty()) {
+          mp2p_icp::set_keyframe_metadata(*merged, entries, kf.stamp);
+        }
+        sf = merged;
+      } catch (const std::exception & e) {
+        // That keyframe is saved as it was; the map is not lost
+        if (!kf_metadata_merge_warned_.exchange(true)) {
+          MRPT_LOG_ERROR_STREAM(
+            "Keyframe metadata of keyframe " << i
+                                             << " could not be merged, saved without it "
+                                                "(reported once): "
+                                             << e.what());
+        }
       }
     }
 #endif
@@ -1177,7 +1279,11 @@ void Mapper::finalize()
       w.wait();
     }
   });
-  wait_for_keyframe_metadata();
+  guarded(*this, "Waiting for the keyframe metadata", [this] { wait_for_keyframe_metadata(); });
+  {
+    auto lck = mrpt::lockHelper(kf_metadata_mtx_);
+    kf_metadata_closed_ = true;
+  }
   save_outputs();
 }
 

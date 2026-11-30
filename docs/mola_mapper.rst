@@ -449,7 +449,8 @@ with an environment variable (shown in parentheses below).
      (e.g. ``place``); an entry the odometry already wrote is kept. Before
      saving, the mapper waits until every module that registered a key sent its
      last values, or until no write came for ``keyframe_metadata_timeout``
-     seconds (0: no wait). It does not wait without a simplemap output.
+     seconds (0: no wait). It does not wait without a simplemap output. Keys
+     must be registered before it starts saving; later calls are refused.
    * ``output_georeference``: YAML with the datum, ``T_enu_to_map`` and its sigmas.
    * ``output_loop_closures``: one edge per line.
    * ``output_state_estimator_*``: the trajectory and geo-reference of the state

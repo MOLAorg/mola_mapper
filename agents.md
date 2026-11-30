@@ -243,8 +243,6 @@ MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versi
 |---|---|---|---|---|---|
 | `__has_include(<mola_kernel/interfaces/ImuBiasSource.h>)` (`MOLA_MAPPER_HAS_IMU_BIAS_SOURCE`) | `module/src/Mapper.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0), lyrical (3.3.0) |
 | `__has_include(<mola_kernel/interfaces/LocalMapCorrectionSource.h>)` (`MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS`) | `Mapper.{h,cpp}`, `test-local-map-corrections.cpp`, `test-loop-consistency.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0), lyrical (3.3.0) |
-| `MOLA_KERNEL_NAVSTATE_FILTER_HAS_GEO_REFERENCE` | `Mapper.cpp` | mola_kernel | 3.0.0 | 2026-11-03 | yes: ready to remove |
-| `MOLA_KERNEL_DATASET_UI_HAS_TIME` | `Mapper_GUI.cpp` | mola_kernel | 3.2.1 | 2026-11-17 | yes: ready to remove |
 | `MOLA_KERNEL_VIZ_HAS_CAMERA_ORIENTATION` | `Mapper_GUI.cpp` | mola_kernel | 3.6.0 | 2026-11-17 | no: jazzy (3.4.0), kilted (3.5.0), lyrical (3.3.0) |
 | `MRPT_VERSION >= 0x030602` | `module/src/mrpt_gtsam_compat.h` | MRPT | 3.6.2 | 2026-11-06 | no: lyrical (3.3.1) |
 | `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT` | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |

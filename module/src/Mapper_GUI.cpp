@@ -449,13 +449,11 @@ void Mapper::gui_feed_camera(const GraphVisualizationParams & p)
       in.vehicle_yaw = keyframes_.back().pose_in_map.yaw();
     }
   }
-#if defined(MOLA_KERNEL_DATASET_UI_HAS_TIME)
   if (const auto ds = g.dataset.lock(); ds) {
     const auto tNow = ds->datasetUI_time();
     const auto tEnd = ds->datasetUI_total_time();
     in.final = tNow && tEnd && *tEnd - *tNow < p.camera.final_overview;
   }
-#endif
   {
     auto lck = mrpt::lockHelper(g.camera_mtx);
     g.camera_inputs = in;

@@ -247,3 +247,6 @@ MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versi
 | `MOLA_KERNEL_DATASET_UI_HAS_TIME` | `Mapper_GUI.cpp` | mola_kernel | 3.2.1 | 2026-11-17 | yes: ready to remove |
 | `MOLA_KERNEL_VIZ_HAS_CAMERA_ORIENTATION` | `Mapper_GUI.cpp` | mola_kernel | 3.6.0 | 2026-11-17 | no: jazzy (3.4.0), kilted (3.5.0), lyrical (3.3.0) |
 | `MRPT_VERSION >= 0x030602` | `module/src/mrpt_gtsam_compat.h` | MRPT | 3.6.2 | 2026-11-06 | no: lyrical (3.3.1) |
+| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT` | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
+| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
+| `__has_include(<mp2p_icp/keyframe_metadata.h>)`, `MP2P_ICP_HAS_KEYFRAME_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mp2p_icp | mp2p_icp 3.3.0 (unreleased) | 2026-11-30 | no |

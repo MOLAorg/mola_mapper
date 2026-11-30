@@ -146,7 +146,9 @@ public:
   /** Keyframe metadata entries from other modules, merged into each keyframe's
    *  metadata comment in the saved simplemap (and simple_map()), next to what
    *  the front end put there. finalize() waits up to
-   *  `keyframe_metadata_timeout` for the last values of every key written. */
+   *  `keyframe_metadata_timeout` for the last values of every key written
+   *  before it. Writers must send something before the map is final: once
+   *  finalize() has started saving, this returns false and stores nothing. */
   bool set_keyframe_metadata(
     const std::string & key, const std::map<KeyFrameID, mrpt::containers::yaml> & values,
     bool lastValues) override;
@@ -344,6 +346,8 @@ private:
   /// Keys written, and those whose writer sent its last values:
   std::set<std::string> kf_metadata_keys_;
   std::set<std::string> kf_metadata_last_;
+  /// Set when finalize() starts saving: later writes would not be saved
+  bool kf_metadata_closed_ = false;
   [[nodiscard]] KeyframeMetadata keyframe_metadata_copy() const;
   /// At the end of the run: until every writer sent its last values, or the timeout.
   void wait_for_keyframe_metadata();

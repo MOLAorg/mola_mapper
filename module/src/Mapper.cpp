@@ -1005,6 +1005,11 @@ bool Mapper::set_keyframe_metadata(
   }
   {
     auto lck = mrpt::lockHelper(kf_metadata_mtx_);
+    if (kf_metadata_closed_) {
+      MRPT_LOG_ERROR_STREAM(
+        "Keyframe metadata '" << key << "' came after the map was saved: not stored");
+      return false;
+    }
     for (const auto & [id, v] : values) {
       if (!v.isNullNode()) {
         kf_metadata_[id][key] = v;
@@ -1037,6 +1042,7 @@ void Mapper::wait_for_keyframe_metadata()
       kf_metadata_keys_.end());
   };
   if (allLast()) {
+    kf_metadata_closed_ = true;
     return;
   }
   MRPT_LOG_INFO_STREAM(
@@ -1048,6 +1054,7 @@ void Mapper::wait_for_keyframe_metadata()
     MRPT_LOG_WARN(
       "Not every module sent its last keyframe metadata in time: saving the values sent so far");
   }
+  kf_metadata_closed_ = true;
 }
 
 mrpt::maps::CSimpleMap Mapper::simple_map() const

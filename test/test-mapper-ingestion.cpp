@@ -499,6 +499,8 @@ void test_keyframe_metadata()
   });
   m->finalize();
   writer.join();
+  // Too late: the map was saved
+  ASSERT_(!map.set_keyframe_metadata("late", {{0, place(1)}}, true));
   mrpt::maps::CSimpleMap saved;
   ASSERT_(saved.loadFromFile(smFile));
   check(saved, 9);

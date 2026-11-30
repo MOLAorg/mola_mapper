@@ -119,6 +119,9 @@ mola-cli $(ros2 pkg prefix mola_mapper)/share/mola_mapper/mola-cli-launchs/lio_s
 Every mapper setting is in `params/mapper.yaml` with an environment variable
 (`MOLA_MAPPER_*`). `MOLA_WITH_MAPPER=false` runs LIO and the state estimator
 only.
+`MOLA_WITH_MAP_PARTITION=true` adds the live place partition of
+[mola_map_partition](https://github.com/MOLAorg/mola_map_partition), if that
+package is installed (off by default; the launch files load without it).
 
 ## 💾 Main outputs
 

@@ -683,6 +683,12 @@ Environment variables of the launch file:
    * - ``MOLA_WITH_MAPPER``
      - ``true``
      - ``false`` runs LIO and the state estimator only.
+   * - ``MOLA_WITH_MAP_PARTITION``
+     - ``false``
+     - ``true`` adds the live place partition (``mola::map_partition::MapPartition``, package
+       `mola_map_partition <https://github.com/MOLAorg/mola_map_partition>`_), with its parameters
+       from ``MOLA_MAP_PARTITION_YAML`` (default: its ``params/map-partition.yaml``). The launch
+       files load without that package while this is ``false``.
    * - ``MOLA_WITH_GUI``
      - ``true``
      - Enable the GUI and the LiDAR preview.

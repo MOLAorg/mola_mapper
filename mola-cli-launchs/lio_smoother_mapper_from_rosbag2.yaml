@@ -18,6 +18,7 @@
 # Main switches (environment variables):
 #   MOLA_WITH_MAPPER=false        LIO + state estimator only
 #   MOLA_MAPPER_LOOP_CLOSURE      loop closure detection (default: true)
+#   MOLA_WITH_MAP_PARTITION=true  live place partition (package mola_map_partition)
 #   MOLA_MAPPER_OUTPUT_TUM, _GEOREF, _SIMPLEMAP, _LOOPS, _SE_TUM, _SE_GEOREF
 #   See params/mapper.yaml for the rest.
 # =============================================================================
@@ -43,6 +44,17 @@ modules:
     verbosity_level: "${MOLA_VERBOSITY_MAPPER|INFO}"
     raw_data_source: "dataset_input"
     params: "${MOLA_MAPPER_YAML|../params/mapper.yaml}"
+
+  # The live place partition (optional package mola_map_partition): set
+  # MOLA_WITH_MAP_PARTITION=true to run it. Places are drawn in the GUI and
+  # saved in each keyframe's metadata (MOLA_MAPPER_OUTPUT_SIMPLEMAP). The
+  # fallback in `params` keeps this file loadable without that package.
+  - name: map_partition
+    type: mola::map_partition::MapPartition
+    enabled: ${MOLA_WITH_MAP_PARTITION|false}
+    verbosity_level: "${MOLA_VERBOSITY_MAP_PARTITION|INFO}"
+    execution_rate: 1 # Hz (updates run in a thread of their own)
+    params: "${MOLA_MAP_PARTITION_YAML|$(ros2 pkg prefix mola_map_partition 2>/dev/null || echo /mola_map_partition-not-installed)/share/mola_map_partition/params/map-partition.yaml}"
 
   - name: lidar_odom
     type: mola::LidarOdometry

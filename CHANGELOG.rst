@@ -2,8 +2,8 @@
 Changelog for package mola_mapper
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.2.0 (2026-12-01)
+------------------
 * GNSS: readings with an RTK-grade reported accuracy get their own uncertainty floor, a Huber kernel and a more flexible odometry chain around them (gnss_rtk_* parameters), so they can correct a front end that slips. (`#36 <https://github.com/MOLAorg/mola_mapper/issues/36>`_)
 * GNSS: Huber kernel for non-RTK readings (gnss_robust_kernel), and the height in a separate factor with its own floor and kernel (gnss_vertical_separate, on by default), so a wrong height is dropped without bending the trajectory. (`#37 <https://github.com/MOLAorg/mola_mapper/issues/37>`_)
 * Loop closure: ambiguous BEV candidates are verified with ICP instead of skipped. (`#37 <https://github.com/MOLAorg/mola_mapper/issues/37>`_)

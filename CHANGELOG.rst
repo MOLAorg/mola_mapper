@@ -2,6 +2,17 @@
 Changelog for package mola_mapper
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* GNSS: readings with an RTK-grade reported accuracy get their own uncertainty floor, a Huber kernel and a more flexible odometry chain around them (gnss_rtk_* parameters), so they can correct a front end that slips. (`#36 <https://github.com/MOLAorg/mola_mapper/issues/36>`_)
+* GNSS: Huber kernel for non-RTK readings (gnss_robust_kernel), and the height in a separate factor with its own floor and kernel (gnss_vertical_separate, on by default), so a wrong height is dropped without bending the trajectory. (`#37 <https://github.com/MOLAorg/mola_mapper/issues/37>`_)
+* Loop closure: ambiguous BEV candidates are verified with ICP instead of skipped. (`#37 <https://github.com/MOLAorg/mola_mapper/issues/37>`_)
+* Behavior change: local_map_corrections is off by default (MOLA_MAPPER_LOCAL_MAP_CORRECTIONS=true turns it on). (`#40 <https://github.com/MOLAorg/mola_mapper/issues/40>`_)
+* Other modules can read the mapper keyframes, poses and pose updates (SharedKeyframeMap snapshot), and store per-keyframe metadata that goes into the saved simplemap (needs a recent mola_kernel, detected at build time). (`#41 <https://github.com/MOLAorg/mola_mapper/issues/41>`_)
+* Launch files: optional live place partition module (MOLA_WITH_MAP_PARTITION, off by default; needs mola_map_partition). (`#43 <https://github.com/MOLAorg/mola_mapper/issues/43>`_)
+* Build compatibility code for mola_kernel < 3.2.1 removed. (`#42 <https://github.com/MOLAorg/mola_mapper/issues/42>`_)
+* Contributors: Jose Luis Blanco-Claraco
+
 0.1.0 (2026-11-20)
 ------------------
 * First release: mola_mapper as a global back end next to LIO and the state estimator: keyframe sink and batch global pose graph (odometry chain, loop closures, GNSS, gravity, gyroscope and wheel odometry factors).

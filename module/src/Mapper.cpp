@@ -617,6 +617,7 @@ bool Mapper::attach_gravity_locked(std::size_t idx)
   gp.window = params_.imu_gravity_window;
   gp.min_samples = params_.imu_gravity_min_samples;
   gp.motion_compensation = params_.imu_gravity_motion_compensation;
+  gp.max_vehicle_accel = params_.imu_gravity_max_vehicle_accel;
   const auto g = gravity_reading(imu_samples_, chain, gravity_sensor_pose_, gp);
   if (!g) {
     return false;

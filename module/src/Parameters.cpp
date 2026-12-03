@@ -103,6 +103,8 @@ void GlobalGraphParams::loadFrom(const mrpt::containers::yaml & cfg)
 
   MCP_LOAD_OPT(cfg, use_imu_gravity);
   MCP_LOAD_OPT(cfg, imu_gravity_sigma_deg);
+  MCP_LOAD_OPT(cfg, lio_tilt_prior_sigma_deg);
+  MCP_LOAD_OPT(cfg, lio_tilt_prior_spacing);
 
   MCP_LOAD_OPT(cfg, loop_closure_robust_huber_k);
   MCP_LOAD_OPT(cfg, loop_closure_min_sigma_xyz);
@@ -122,6 +124,7 @@ void Parameters::loadFrom(const mrpt::containers::yaml & cfg)
   MCP_LOAD_OPT(cfg, imu_gravity_window);
   MCP_LOAD_OPT(cfg, imu_gravity_min_samples);
   MCP_LOAD_OPT(cfg, imu_gravity_motion_compensation);
+  MCP_LOAD_OPT(cfg, imu_gravity_max_vehicle_accel);
   MCP_LOAD_OPT(cfg, gyro_sensor_labels_re);
   MCP_LOAD_OPT(cfg, gyro_require_bias_estimate);
   MCP_LOAD_OPT(cfg, wheel_odom_sensor_labels_re);

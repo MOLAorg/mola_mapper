@@ -96,8 +96,9 @@ std::optional<mrpt::math::TVector3D> gravity_reading(
     return raw_mean(samples, t0, tk, params.min_samples);
   };
   const std::size_t n = chain.size();
-  if (!params.motion_compensation || n < 3) {
-    return rawWindow();
+  const bool gated = params.max_vehicle_accel > 0;
+  if ((!params.motion_compensation && !gated) || n < 3) {
+    return gated ? std::nullopt : rawWindow();
   }
 
   // Interval j joins chain poses j-1 and j: its midpoint, and its mean velocity
@@ -126,6 +127,13 @@ std::optional<mrpt::math::TVector3D> gravity_reading(
   const auto tb = mid(jb);
   const double T = seconds_between(ta, tb);
   if (!(T > 0)) {
+    return gated ? std::nullopt : rawWindow();
+  }
+  const auto a = (velocity(jb) - velocity(ja)) * (1.0 / T);
+  if (gated && a.norm() > params.max_vehicle_accel) {
+    return std::nullopt;
+  }
+  if (!params.motion_compensation) {
     return rawWindow();
   }
 
@@ -146,7 +154,6 @@ std::optional<mrpt::math::TVector3D> gravity_reading(
   if (count == 0 || count < params.min_samples) {
     return rawWindow();
   }
-  const auto a = (velocity(jb) - velocity(ja)) * (1.0 / T);
   const Eigen::Vector3d g =
     sum / static_cast<double>(count) - RkT * Eigen::Vector3d(a.x, a.y, a.z);
   // Back to the sensor frame:

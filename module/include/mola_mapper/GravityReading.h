@@ -53,6 +53,9 @@ struct GravityReadingParams
    *  window (from the chain velocities) is subtracted. Without it, the mean is
    *  the raw one, off by the vehicle acceleration (about 1 deg per 0.17 m/s^2). */
   bool motion_compensation = true;
+  /** Quasi-static gate: no reading when the mean vehicle acceleration over the
+   *  window (from the chain) is above this [m/s^2]. 0: off. */
+  double max_vehicle_accel = 0;
 };
 
 /** The mean specific force at the last pose of `chain` (the keyframe), in the

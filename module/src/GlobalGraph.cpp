@@ -367,6 +367,43 @@ void add_gravity_factors(
   out.num_gravity_factors = fg.size() - before;
 }
 
+
+/// Roll and pitch of the front end, one keyframe every `spacing` meters of its
+/// first chain (the map frame is that chain's odometry frame), as weak priors.
+std::size_t add_lio_tilt_priors(
+  gtsam::NonlinearFactorGraph & fg, const GlobalGraphInput & in, const GlobalGraphParams & params)
+{
+  if (params.lio_tilt_prior_sigma_deg <= 0 || in.keyframes.empty()) {
+    return 0;
+  }
+  const double s = mrpt::DEG2RAD(params.lio_tilt_prior_sigma_deg);
+  gtsam::Vector6 sigmas;
+  // Pose3 tangent: rotation (body x, y, z), then translation. Yaw and position free:
+  sigmas << s, s, FREE_SIGMA, FREE_SIGMA, FREE_SIGMA, FREE_SIGMA;
+  const auto model = gtsam::noiseModel::Robust::Create(
+    gtsam::noiseModel::mEstimator::Huber::Create(1.5), gtsam::noiseModel::Diagonal::Sigmas(sigmas));
+  std::size_t n = 0;
+  double path = 0;
+  double next = 0;
+  for (std::size_t i = 0; i < in.keyframes.size(); i++) {
+    const auto & kf = in.keyframes[i];
+    if (kf.source_frame != in.keyframes.front().source_frame) {
+      break;
+    }
+    if (i > 0) {
+      path +=
+        (kf.pose_in_source.mean.translation() - in.keyframes[i - 1].pose_in_source.mean.translation())
+          .norm();
+    }
+    if (path >= next) {
+      fg.emplace_shared<gtsam::PriorFactor<gtsam::Pose3>>(
+        P(i), mrpt::gtsam_wrappers::toPose3(kf.pose_in_source.mean), model);
+      n++;
+      next = path + params.lio_tilt_prior_spacing;
+    }
+  }
+  return n;
+}
 }  // namespace
 
 GlobalGraphResult optimize_global_graph(
@@ -419,6 +456,10 @@ GlobalGraphResult optimize_global_graph(
   add_gyro_factors(fg, in, params, out);
   if (params.use_imu_gravity) {
     add_gravity_factors(fg, values, auxMap, params, out);
+  }
+  std::size_t numTiltPriors = 0;
+  if (out.num_loop_factors + out.num_gnss_factors > 0) {
+    numTiltPriors = add_lio_tilt_priors(fg, in, params);
   }
 
   // T_enu_to_map: without GNSS, only its roll and pitch are observed (by gravity),
@@ -477,13 +518,13 @@ GlobalGraphResult optimize_global_graph(
     logger->logFmt(
       mrpt::system::LVL_DEBUG,
       "[GlobalGraph] %zu keyframes, %zu odometry (%zu near RTK), %zu loop, %zu GNSS (%zu RTK)%s, "
-      "%zu gravity, %zu gyro, %zu wheel odometry factors (%zu inconsistent, not used): error "
-      "%.3e -> %.3e",
+      "%zu gravity, %zu gyro, %zu wheel odometry factors (%zu inconsistent, not used), %zu tilt "
+      "priors: error %.3e -> %.3e",
       N, out.num_odometry_factors, out.num_odometry_near_rtk, out.num_loop_factors,
       out.num_gnss_factors, out.num_gnss_rtk_factors,
       out.gnss_degenerate ? " (degenerate, unused)" : "", out.num_gravity_factors,
       out.num_gyro_factors, out.num_wheel_odom_factors, out.num_wheel_odom_inconsistent,
-      out.initial_error, out.final_error);
+      numTiltPriors, out.initial_error, out.final_error);
   }
   return out;
 }

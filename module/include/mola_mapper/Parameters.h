@@ -152,6 +152,12 @@ struct GlobalGraphParams
   /// Off by default: the readings keep the vehicle acceleration, and they tilt
   /// a front end that is already gravity aligned (LiDAR-inertial odometry).
   bool use_imu_gravity = false;
+  /** Tilt prior from the front end: the roll and pitch of one keyframe every
+   *  `lio_tilt_prior_spacing` meters of path, as the front end estimated them,
+   *  with this sigma and a Huber kernel; only when loops or GNSS could tilt the
+   *  graph. 0: off. */
+  double lio_tilt_prior_sigma_deg = 0;
+  double lio_tilt_prior_spacing = 50.0;  ///< [m]
   double imu_gravity_sigma_deg = 3.0;
   /** @} */
 
@@ -198,6 +204,8 @@ struct Parameters
   /// rotation within the window and the mean acceleration, from the front end
   /// chain. Without it, a walking or turning vehicle reads gravity degrees off.
   bool imu_gravity_motion_compensation = false;
+  /// Only readings while the vehicle acceleration (from the chain) is below this [m/s^2] (0: all).
+  double imu_gravity_max_vehicle_accel = 0;
 
   /** Regex of the sensor label of the IMU whose gyroscope gives the rotation
    *  between consecutive keyframes (empty: none). Its bias comes from a

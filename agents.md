@@ -230,6 +230,7 @@ and a `T(0)` azimuth sigma below `georef_max_sigma_yaw_deg`.
 heading errors, RTK fixes vs a slipping front end and which edges they soften, a false RTK
 height), test-gyro-integration, test-mapper-ingestion (GNSS/gravity/gyro attachment,
 outputs), test-loop-odometry-check, test-loop-consistency, test-lc-wait-idle,
+test-loop-edge-accuracy (loop edges of the production LC pipeline against the true poses),
 test-graph-visualization (GUI scene, no visualizer needed), test-keyframe-map-visualization,
 test-camera-director.
 

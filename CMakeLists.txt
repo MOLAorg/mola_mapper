@@ -34,6 +34,7 @@ find_package(mp2p_icp_filters REQUIRED)
 # define lib:
 set(LIB_SOURCES
   module/src/GlobalGraph.cpp
+  module/src/GravityReading.cpp
   module/src/GyroIntegration.cpp
   module/src/WheelOdometry.cpp
   module/src/GlobalGraphIO.cpp
@@ -55,6 +56,7 @@ set(LIB_PUBLIC_HEADERS
   module/include/mola_mapper/GlobalGraph.h
   module/include/mola_mapper/GlobalGraphIO.h
   module/include/mola_mapper/GraphVisualization.h
+  module/include/mola_mapper/GravityReading.h
   module/include/mola_mapper/GyroIntegration.h
   module/include/mola_mapper/KeyframeMapVisualization.h
   module/include/mola_mapper/LoopConsistency.h

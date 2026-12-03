@@ -192,6 +192,10 @@ struct Parameters
   double imu_gravity_window = 1.0;
   /// Minimum readings in that window to attach a gravity observation.
   uint32_t imu_gravity_min_samples = 10;
+  /// Remove the vehicle motion from that mean (see gravity_reading()): the
+  /// rotation within the window and the mean acceleration, from the front end
+  /// chain. Without it, a walking or turning vehicle reads gravity degrees off.
+  bool imu_gravity_motion_compensation = true;
 
   /** Regex of the sensor label of the IMU whose gyroscope gives the rotation
    *  between consecutive keyframes (empty: none). Its bias comes from a

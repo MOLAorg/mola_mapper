@@ -159,6 +159,7 @@ void Parameters::loadFrom(const mrpt::containers::yaml & cfg)
     loop_closure_odometry_limits.loadFrom(cfg["loop_closure_odometry_limits"]);
   }
   MCP_LOAD_OPT(cfg, loop_closure_consistency_check);
+  MCP_LOAD_OPT(cfg, loop_closure_min_significance_chi2);
   if (cfg.has("loop_closure_consistency")) {
     loop_closure_consistency.loadFrom(cfg["loop_closure_consistency"]);
   }

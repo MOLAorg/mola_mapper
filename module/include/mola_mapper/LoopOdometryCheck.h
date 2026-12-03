@@ -20,6 +20,7 @@
 #pragma once
 
 #include <mrpt/containers/yaml.h>
+#include <mrpt/math/CMatrixFixed.h>
 #include <mrpt/poses/CPose3D.h>
 
 #include <cstddef>
@@ -64,5 +65,14 @@ struct LoopOdometryCheck
 [[nodiscard]] LoopOdometryCheck check_loop_against_odometry(
   const std::vector<mrpt::poses::CPose3D> & poseInSource, std::size_t from, std::size_t to,
   const mrpt::poses::CPose3D & loopRelPose, const LoopOdometryCheckParams & params);
+
+/** Chi-squared (6 dof) of the disagreement between a loop and the odometry
+ *  between its keyframes, against the loop's own noise: translation and rotation
+ *  vector of the error, each component over the corresponding sigma (the diagonal
+ *  of the loop covariance, MRPT order x y z yaw pitch roll, floored by
+ *  minSigmaXyz [m] and minSigmaAng [rad]). */
+[[nodiscard]] double loop_significance_chi2(
+  const mrpt::poses::CPose3D & odometryFirstToLast, const mrpt::poses::CPose3D & loopFirstToLast,
+  const mrpt::math::CMatrixDouble66 & loopCov, double minSigmaXyz, double minSigmaAng);
 
 }  // namespace mola::mapper

@@ -27,6 +27,7 @@ params:
   imu_sensor_labels_re: "${MOLA_MAPPER_GRAVITY_IMU_LABELS|imu}"
   imu_gravity_window: ${MOLA_MAPPER_GRAVITY_WINDOW|1.0}  # [s] before each keyframe
   imu_gravity_min_samples: 10
+  imu_gravity_motion_compensation: ${MOLA_MAPPER_GRAVITY_MOTION_COMPENSATION|false}
 
   # IMU whose gyroscope gives the rotation between consecutive keyframes (regex;
   # empty: none). Bias from a mola::ImuBiasSource (e.g. the state estimator with
@@ -172,6 +173,7 @@ params:
   # one in a repetitive scene. Decided again for the whole neighborhood as new
   # loops arrive, so loops can be dropped or accepted again:
   loop_closure_consistency_check: ${MOLA_MAPPER_LC_CONSISTENCY_CHECK|true}
+  loop_closure_min_significance_chi2: ${MOLA_MAPPER_LC_MIN_SIGNIFICANCE_CHI2|0}
   loop_closure_consistency:
     neighborhood: 50.0  # [m] along the odometry path, at both ends
     max_xyz: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ|1.0}  # [m]

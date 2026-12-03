@@ -1226,6 +1226,7 @@ void Mapper::getDiagnostics(std::vector<mola::DiagnosticStatusMsg> & status)
   s.values.push_back({"lc_scans", std::to_string(lc_scans_.load())});
   s.values.push_back({"lc_candidates_checked", std::to_string(lc_candidates_checked_.load())});
   s.values.push_back({"lc_rejected_by_odometry", std::to_string(lc_rejected_by_odometry_.load())});
+  s.values.push_back({"lc_not_significant", std::to_string(lc_not_significant_.load())});
   s.values.push_back(
     {"lc_currently_rejected_by_consistency",
      std::to_string(lc_currently_rejected_by_consistency_.load())});

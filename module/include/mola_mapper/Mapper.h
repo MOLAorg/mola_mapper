@@ -461,6 +461,10 @@ private:
   /// (lc_scan_mtx_ held). Returns how many joined the graph.
   std::size_t merge_loop_edges(const std::vector<mola::ProposedLoopEdge> & edges);
   /// The loop with the front end odometry of its keyframes (state_mtx_ held).
+  /// See Parameters::loop_closure_min_significance_chi2 (nothing: not one chain).
+  [[nodiscard]] std::optional<double> loop_significance_chi2_locked(
+    std::size_t first, std::size_t last, const mola::ProposedLoopEdge & e) const;
+  std::atomic<std::size_t> lc_not_significant_{0};
   [[nodiscard]] LoopForConsistency loop_for_consistency_locked(const GlobalGraphLoopEdge & e);
   /// All loops that passed the odometry check, and the ones accepted
   /// (lc_scan_mtx_): loops_ is the accepted ones, in this order.

@@ -74,4 +74,24 @@ LoopOdometryCheck check_loop_against_odometry(
   return out;
 }
 
+double loop_significance_chi2(
+  const mrpt::poses::CPose3D & odometryFirstToLast, const mrpt::poses::CPose3D & loopFirstToLast,
+  const mrpt::math::CMatrixDouble66 & loopCov, double minSigmaXyz, double minSigmaAng)
+{
+  const mrpt::poses::CPose3D err = odometryFirstToLast - loopFirstToLast;
+  const auto rv = mrpt::poses::Lie::SO<3>::log(err.getRotationMatrix());
+  double chi2 = 0;
+  for (int k = 0; k < 3; k++) {
+    const double st = std::max(std::sqrt(std::max(loopCov(k, k), 0.0)), minSigmaXyz);
+    chi2 += mrpt::square(err.translation()[k] / st);
+  }
+  // Rotation sigmas: yaw, pitch, roll (z, y, x) in MRPT order, against the
+  // rotation vector components x, y, z:
+  for (int k = 0; k < 3; k++) {
+    const double sr = std::max(std::sqrt(std::max(loopCov(5 - k, 5 - k), 0.0)), minSigmaAng);
+    chi2 += mrpt::square(rv[k] / sr);
+  }
+  return chi2;
+}
+
 }  // namespace mola::mapper

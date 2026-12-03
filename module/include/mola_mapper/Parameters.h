@@ -197,7 +197,7 @@ struct Parameters
   /// Remove the vehicle motion from that mean (see gravity_reading()): the
   /// rotation within the window and the mean acceleration, from the front end
   /// chain. Without it, a walking or turning vehicle reads gravity degrees off.
-  bool imu_gravity_motion_compensation = true;
+  bool imu_gravity_motion_compensation = false;
 
   /** Regex of the sensor label of the IMU whose gyroscope gives the rotation
    *  between consecutive keyframes (empty: none). Its bias comes from a
@@ -268,6 +268,13 @@ struct Parameters
    *  too, once newer ones contradict them. */
   bool loop_closure_consistency_check = true;
   LoopConsistencyParams loop_closure_consistency;
+
+  /** Only loops whose disagreement with the front end odometry between their
+   *  keyframes is significant against the loop edge noise (its sigmas, with the
+   *  graph floors) enter the graph: chi2 (6 dof) of the residual above this. A
+   *  loop the odometry already agrees with has no drift to correct, and would
+   *  only add its own noise. 0: off. */
+  double loop_closure_min_significance_chi2 = 0;
   /** @} */
 
   /** @name Outputs, written at the end (empty: not written)

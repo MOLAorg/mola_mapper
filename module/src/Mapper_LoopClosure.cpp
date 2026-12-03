@@ -160,6 +160,23 @@ std::optional<LoopOdometryCheck> Mapper::check_against_odometry_locked(
     params_.loop_closure_odometry_limits);
 }
 
+std::optional<double> Mapper::loop_significance_chi2_locked(
+  std::size_t first, std::size_t last, const mola::ProposedLoopEdge & e) const
+{
+  for (std::size_t i = first + 1; i <= last; i++) {
+    if (keyframes_[i].source_frame != keyframes_[i - 1].source_frame) {
+      return std::nullopt;
+    }
+  }
+  const mrpt::poses::CPose3D odo =
+    keyframes_[last].pose_in_source.mean - keyframes_[first].pose_in_source.mean;
+  const mrpt::poses::CPose3D loop =
+    e.from < e.to ? e.relative_pose.mean : mrpt::poses::CPose3D() - e.relative_pose.mean;
+  return loop_significance_chi2(
+    odo, loop, e.relative_pose.cov, params_.graph.loop_closure_min_sigma_xyz,
+    mrpt::DEG2RAD(params_.graph.loop_closure_min_sigma_ang_deg));
+}
+
 LoopForConsistency Mapper::loop_for_consistency_locked(const GlobalGraphLoopEdge & e)
 {
   // Distance along each chain, for the keyframes not done yet:
@@ -233,6 +250,16 @@ std::size_t Mapper::merge_loop_edges(const std::vector<mola::ProposedLoopEdge> &
       // Kept for good: a loop rejected by the consistency check may be accepted
       // later, so its pair is not proposed again either.
       loop_pairs_.insert(key);
+      if (params_.loop_closure_min_significance_chi2 > 0) {
+        if (const auto chi2 = loop_significance_chi2_locked(key.first, key.second, e);
+            chi2 && *chi2 < params_.loop_closure_min_significance_chi2) {
+          lc_not_significant_++;
+          MRPT_LOG_INFO_FMT(
+            "Loop %zu-%zu not used: the odometry agrees with it (chi2 %.2f)", key.first,
+            key.second, *chi2);
+          continue;
+        }
+      }
       const GlobalGraphLoopEdge edge = {e.from, e.to, e.relative_pose};
       if (!useGate) {
         loops_.push_back(edge);

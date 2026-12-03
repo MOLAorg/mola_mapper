@@ -155,8 +155,10 @@ std::optional<mrpt::math::TVector3D> gravity_reading(
   if (count == 0 || count < params.min_samples) {
     return rawWindow();
   }
-  const Eigen::Vector3d g =
-    sum / static_cast<double>(count) - RkT * Eigen::Vector3d(a.x, a.y, a.z);
+  Eigen::Vector3d g = sum / static_cast<double>(count);
+  if (params.remove_accel) {
+    g -= RkT * Eigen::Vector3d(a.x, a.y, a.z);
+  }
   // Back to the sensor frame:
   const Eigen::Vector3d gs = Rvs.transpose() * g;
   return mrpt::math::TVector3D(gs.x(), gs.y(), gs.z());

@@ -56,6 +56,8 @@ struct GravityReadingParams
   /** Quasi-static gate: no reading when the mean vehicle acceleration over the
    *  window (from the chain) is above this [m/s^2]. 0: off. */
   double max_vehicle_accel = 0;
+  /// With motion compensation: false removes only the rotation (long windows).
+  bool remove_accel = true;
 };
 
 /** The mean specific force at the last pose of `chain` (the keyframe), in the

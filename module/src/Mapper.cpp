@@ -613,11 +613,24 @@ bool Mapper::attach_gravity_locked(std::size_t idx)
   }
   std::reverse(chain.begin(), chain.end());
 
+  // Decimation: one reading every imu_gravity_min_spacing seconds at most.
+  if (params_.imu_gravity_min_spacing > 0) {
+    for (std::size_t i = idx; i-- > 0;) {
+      const auto & k = keyframes_[i];
+      if (mrpt::system::timeDifference(k.stamp, kf.stamp) >= params_.imu_gravity_min_spacing) {
+        break;
+      }
+      if (k.aux && k.aux->getObservationBySensorLabel(gravity_label_)) {
+        return true;  // nothing to wait for: this keyframe gets no reading
+      }
+    }
+  }
   GravityReadingParams gp;
   gp.window = params_.imu_gravity_window;
   gp.min_samples = params_.imu_gravity_min_samples;
   gp.motion_compensation = params_.imu_gravity_motion_compensation;
   gp.max_vehicle_accel = params_.imu_gravity_max_vehicle_accel;
+  gp.remove_accel = params_.imu_gravity_remove_accel;
   const auto g = gravity_reading(imu_samples_, chain, gravity_sensor_pose_, gp);
   if (!g) {
     return false;

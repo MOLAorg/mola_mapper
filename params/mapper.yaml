@@ -29,6 +29,8 @@ params:
   imu_gravity_min_samples: 10
   imu_gravity_motion_compensation: ${MOLA_MAPPER_GRAVITY_MOTION_COMPENSATION|false}
   imu_gravity_max_vehicle_accel: ${MOLA_MAPPER_GRAVITY_MAX_VEHICLE_ACCEL|0}
+  imu_gravity_remove_accel: ${MOLA_MAPPER_GRAVITY_REMOVE_ACCEL|true}
+  imu_gravity_min_spacing: ${MOLA_MAPPER_GRAVITY_MIN_SPACING|0}
 
   # IMU whose gyroscope gives the rotation between consecutive keyframes (regex;
   # empty: none). Bias from a mola::ImuBiasSource (e.g. the state estimator with
@@ -139,6 +141,8 @@ params:
     imu_gravity_sigma_deg: ${MOLA_MAPPER_GRAVITY_SIGMA_DEG|3.0}
     lio_tilt_prior_sigma_deg: ${MOLA_MAPPER_LIO_TILT_PRIOR_SIGMA|0}
     imu_gravity_require_loops: ${MOLA_MAPPER_GRAVITY_REQUIRE_LOOPS|false}
+    imu_gravity_robust_k: ${MOLA_MAPPER_GRAVITY_ROBUST_K|0}
+    imu_gravity_gate_chi2: ${MOLA_MAPPER_GRAVITY_GATE_CHI2|0}
     lio_tilt_prior_spacing: ${MOLA_MAPPER_LIO_TILT_PRIOR_SPACING|50.0}
 
     loop_closure_robust_huber_k: ${MOLA_MAPPER_LC_HUBER_K|1.5}

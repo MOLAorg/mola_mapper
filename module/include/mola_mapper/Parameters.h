@@ -158,6 +158,10 @@ struct GlobalGraphParams
    *  graph. 0: off. */
   /// Gravity factors only once loops or GNSS make the graph more than the chain.
   bool imu_gravity_require_loops = false;
+  /// Huber kernel on the gravity factors [sigmas] (0: none).
+  double imu_gravity_robust_k = 0;
+  /// Readings whose angle to the current estimate exceeds this chi2 (in sigmas^2) are dropped (0: none).
+  double imu_gravity_gate_chi2 = 0;
   double lio_tilt_prior_sigma_deg = 0;
   double lio_tilt_prior_spacing = 50.0;  ///< [m]
   double imu_gravity_sigma_deg = 3.0;
@@ -208,6 +212,10 @@ struct Parameters
   bool imu_gravity_motion_compensation = false;
   /// Only readings while the vehicle acceleration (from the chain) is below this [m/s^2] (0: all).
   double imu_gravity_max_vehicle_accel = 0;
+  /// With motion compensation, also remove the mean vehicle acceleration (false: rotation only).
+  bool imu_gravity_remove_accel = true;
+  /// One reading every this many seconds at most [s] (0: every keyframe).
+  double imu_gravity_min_spacing = 0;
 
   /** Regex of the sensor label of the IMU whose gyroscope gives the rotation
    *  between consecutive keyframes (empty: none). Its bias comes from a

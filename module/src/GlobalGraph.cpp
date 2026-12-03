@@ -28,6 +28,7 @@
 #include <gtsam/slam/expressions.h>
 #include <mola_georeferencing/simplemap_georeference.h>
 #include <mola_gtsam_factors/FactorGnssMapEnu.h>
+#include <mola_gtsam_factors/MeasuredGravityFactor.h>
 #include <mola_mapper/GlobalGraph.h>
 #include <mrpt/core/exceptions.h>
 #include <mrpt/maps/CSimpleMap.h>
@@ -355,16 +356,48 @@ void add_gravity_factors(
   const GlobalGraphParams & params, GlobalGraphResult & out)
 {
   const auto imuFrames = mola::extract_imu_frames_from_sm(auxMap);
-  // All the keyframes already have their P(i), so the helper adds no new variable:
-  std::set<std::size_t> allKeys;
-  for (std::size_t i = 0; i < auxMap.size(); i++) {
-    allKeys.insert(i);
+  if (params.imu_gravity_robust_k <= 0 && params.imu_gravity_gate_chi2 <= 0) {
+    // All the keyframes already have their P(i), so the helper adds no new variable:
+    std::set<std::size_t> allKeys;
+    for (std::size_t i = 0; i < auxMap.size(); i++) {
+      allKeys.insert(i);
+    }
+    mola::AddIMUGravityFactorParams gp;
+    gp.imuGravitySigmaDeg = params.imu_gravity_sigma_deg;
+    const auto before = fg.size();
+    mola::add_imu_gravity_factors(fg, values, imuFrames, allKeys, gp);
+    out.num_gravity_factors = fg.size() - before;
+    return;
   }
-  mola::AddIMUGravityFactorParams gp;
-  gp.imuGravitySigmaDeg = params.imu_gravity_sigma_deg;
-  const auto before = fg.size();
-  mola::add_imu_gravity_factors(fg, values, imuFrames, allKeys, gp);
-  out.num_gravity_factors = fg.size() - before;
+  const double sigma = mrpt::DEG2RAD(params.imu_gravity_sigma_deg);
+  gtsam::SharedNoiseModel model = gtsam::noiseModel::Isotropic::Sigma(3, sigma);
+  if (params.imu_gravity_robust_k > 0) {
+    model = gtsam::noiseModel::Robust::Create(
+      gtsam::noiseModel::mEstimator::Huber::Create(params.imu_gravity_robust_k), model);
+  }
+  // Up in {map}, from the current T_enu_to_map estimate:
+  const auto Tenu = values.at<gtsam::Pose3>(T(0));
+  const gtsam::Point3 upMap = Tenu.rotation().unrotate(gtsam::Point3(0, 0, 1));
+  for (const auto & f : imuFrames.frames) {
+    if (!f.normalizedAcc) {
+      continue;
+    }
+    const auto sensorOnVehicle = mrpt::gtsam_wrappers::toPose3(f.sensorPoseOnVehicle);
+    if (params.imu_gravity_gate_chi2 > 0) {
+      // Gravity direction predicted by the current estimate, in the sensor frame:
+      const auto Pi = values.at<gtsam::Pose3>(P(f.kf_index));
+      const gtsam::Point3 pred =
+        sensorOnVehicle.rotation().unrotate(Pi.rotation().unrotate(upMap)).normalized();
+      const double ang = std::acos(std::clamp(pred.dot(f.normalizedAcc->normalized()), -1.0, 1.0));
+      if (mrpt::square(ang / sigma) > params.imu_gravity_gate_chi2) {
+        out.num_gravity_gated++;
+        continue;
+      }
+    }
+    fg.emplace_shared<mola::factors::MeasuredGravityFactor>(
+      T(0), P(f.kf_index), sensorOnVehicle, *f.normalizedAcc, model);
+    out.num_gravity_factors++;
+  }
 }
 
 

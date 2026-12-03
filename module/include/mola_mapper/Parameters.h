@@ -149,7 +149,9 @@ struct GlobalGraphParams
 
   /** @name Gravity (averaged accelerometer, CObservationIMU in the keyframes)
      * @{ */
-  bool use_imu_gravity = true;
+  /// Off by default: the readings keep the vehicle acceleration, and they tilt
+  /// a front end that is already gravity aligned (LiDAR-inertial odometry).
+  bool use_imu_gravity = false;
   double imu_gravity_sigma_deg = 3.0;
   /** @} */
 

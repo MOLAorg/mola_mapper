@@ -52,7 +52,8 @@ std::optional<mrpt::math::TVector3D> raw_mean(
   if (n == 0 || n < minSamples) {
     return std::nullopt;
   }
-  return sum * (1.0 / static_cast<double>(n));
+  const double dn = static_cast<double>(n);
+  return mrpt::math::TVector3D(sum.x / dn, sum.y / dn, sum.z / dn);
 }
 
 mrpt::math::CMatrixDouble33 rotation_at(

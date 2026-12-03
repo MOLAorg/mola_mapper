@@ -385,6 +385,14 @@ with an environment variable (shown in parentheses below).
    the keyframe poses: absolute with LiDAR-inertial odometry; with LiDAR-only
    odometry (e.g. KITTI) the estimated ones work too.
 
+   The ICP is point-to-point, with a pairing threshold that decays
+   geometrically from ``LC_ICP_INITIAL_SIGMA`` (5 m) to ``LC_ICP_FINAL_SIGMA``
+   (0.3 m) over ``LC_ICP_ANNEAL_ITERATIONS`` (20) and stays there until
+   ``LC_ICP_MAX_ITERATIONS`` (30). It does not stop early on small steps: at a
+   wide threshold the steps vanish long before the pose is refined, and loop
+   edges solved there are several times less accurate than LiDAR-inertial
+   odometry, so they degrade an accurate trajectory instead of correcting it.
+
    Each detected loop between keyframes of the same front end chain is compared
    with the odometry between them: if they disagree by more than a floor plus a
    fraction of the distance traveled (``loop_closure_odometry_limits``), the loop

@@ -104,6 +104,7 @@ void GlobalGraphParams::loadFrom(const mrpt::containers::yaml & cfg)
   MCP_LOAD_OPT(cfg, use_imu_gravity);
   MCP_LOAD_OPT(cfg, imu_gravity_sigma_deg);
   MCP_LOAD_OPT(cfg, lio_tilt_prior_sigma_deg);
+  MCP_LOAD_OPT(cfg, imu_gravity_require_loops);
   MCP_LOAD_OPT(cfg, lio_tilt_prior_spacing);
 
   MCP_LOAD_OPT(cfg, loop_closure_robust_huber_k);

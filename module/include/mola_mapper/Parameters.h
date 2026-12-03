@@ -156,6 +156,8 @@ struct GlobalGraphParams
    *  `lio_tilt_prior_spacing` meters of path, as the front end estimated them,
    *  with this sigma and a Huber kernel; only when loops or GNSS could tilt the
    *  graph. 0: off. */
+  /// Gravity factors only once loops or GNSS make the graph more than the chain.
+  bool imu_gravity_require_loops = false;
   double lio_tilt_prior_sigma_deg = 0;
   double lio_tilt_prior_spacing = 50.0;  ///< [m]
   double imu_gravity_sigma_deg = 3.0;

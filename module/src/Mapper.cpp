@@ -376,7 +376,7 @@ void Mapper::add_gravity_sample_locked(const mrpt::obs::CObservationIMU & imu)
   gravity_sensor_pose_ = imu.sensorPose;
   while (!pending_gravity_.empty() &&
          keyframes_.at(pending_gravity_.front()).stamp < imu.timestamp) {
-    attach_gravity_locked(keyframes_.at(pending_gravity_.front()));
+    attach_gravity_locked(pending_gravity_.front());
     pending_gravity_.pop_front();
   }
   // Keep a bit more than the window, in case keyframes arrive late:
@@ -589,30 +589,45 @@ void Mapper::attach_gyro_rotation_locked(Keyframe & kf, const GyroBias & b)
     mrpt::square(params_.gyro_scale_sigma * g->angle));
 }
 
-bool Mapper::attach_gravity_locked(Keyframe & kf)
+bool Mapper::attach_gravity_locked(std::size_t idx)
 {
   if (gravity_label_.empty()) {
     return false;
   }
-  mrpt::math::TVector3D sum(0, 0, 0);
-  uint32_t n = 0;
-  for (const auto & s : imu_samples_) {
-    const double dt = mrpt::system::timeDifference(s.stamp, kf.stamp);
-    if (dt >= 0 && dt <= params_.imu_gravity_window) {
-      sum += s.acc;
-      n++;
+  auto & kf = keyframes_.at(idx);
+  // The front end chain up to this keyframe, back to a bit more than the window
+  // (motion compensation):
+  std::vector<ChainPose> chain;
+  for (std::size_t i = idx + 1; i-- > 0;) {
+    const auto & k = keyframes_[i];
+    if (k.source_frame != kf.source_frame) {
+      break;
+    }
+    chain.push_back({k.stamp, k.pose_in_source.mean});
+    constexpr std::size_t MIN_CHAIN = 3;
+    if (
+      chain.size() >= MIN_CHAIN &&
+      mrpt::system::timeDifference(k.stamp, kf.stamp) > 2 * params_.imu_gravity_window) {
+      break;
     }
   }
-  if (n < params_.imu_gravity_min_samples) {
+  std::reverse(chain.begin(), chain.end());
+
+  GravityReadingParams gp;
+  gp.window = params_.imu_gravity_window;
+  gp.min_samples = params_.imu_gravity_min_samples;
+  gp.motion_compensation = params_.imu_gravity_motion_compensation;
+  const auto g = gravity_reading(imu_samples_, chain, gravity_sensor_pose_, gp);
+  if (!g) {
     return false;
   }
   auto obs = mrpt::obs::CObservationIMU::Create();
   obs->sensorLabel = gravity_label_;
   obs->sensorPose = gravity_sensor_pose_;
   obs->timestamp = kf.stamp;
-  obs->set(mrpt::obs::IMU_X_ACC, sum.x / n);
-  obs->set(mrpt::obs::IMU_Y_ACC, sum.y / n);
-  obs->set(mrpt::obs::IMU_Z_ACC, sum.z / n);
+  obs->set(mrpt::obs::IMU_X_ACC, g->x);
+  obs->set(mrpt::obs::IMU_Y_ACC, g->y);
+  obs->set(mrpt::obs::IMU_Z_ACC, g->z);
   kf.aux = replaced(*kf.aux, nullptr, obs);
   return true;
 }
@@ -698,10 +713,10 @@ std::optional<SharedKeyframeMap::KeyFrameID> Mapper::insert_keyframe_impl(
     // wait for: the vehicle may have no IMU at all.
     const bool imuBehind =
       use_imu_input_ && !imu_samples_.empty() && imu_samples_.back().stamp < kf.stamp;
-    const bool gravityAttached = attach_gravity_locked(kf);
     attach_gyro_rotation_locked(kf, gyroBias);
     keyframes_.push_back(std::move(kf));
     id = keyframes_.size() - 1;
+    const bool gravityAttached = attach_gravity_locked(id);
     if (!gravityAttached && imuBehind) {
       pending_gravity_.push_back(id);
     }

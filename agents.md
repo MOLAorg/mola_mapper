@@ -134,7 +134,11 @@ Keys `P(i)` (keyframe poses in `{map}`), `T(0)` (T_enu_to_map). Factors:
   without touching the horizontal fit; readings
   reporting an RTK-grade sigma (`gnss_rtk_*`) get their own floor and a Huber kernel, and
   soften the chain edges near them (`edge_near_rtk()`), so the fixes win where LIO slips;
-- gravity: `mola_georeferencing::add_imu_gravity_factors`;
+- gravity: `mola_georeferencing::add_imu_gravity_factors`; off by default (`use_imu_gravity`):
+  the 1 s accelerometer mean keeps the vehicle acceleration (1-3 deg off when walking), and
+  the chain's rotation noise lets those readings tilt an accurate LIO trajectory (up to 1.9 m
+  of vertical error on a 200 m legged-robot mission with no loops). The readings are still
+  attached to the keyframes;
 - gyro: `BetweenFactor<Pose3>` with free translation (sigma 1e3 m);
 - wheel odometry (if attached; `use_wheel_odometry`): forward and lateral translation of the
   increment in the frame of the first keyframe (`ExpressionFactor<Point3>`, vertical free),

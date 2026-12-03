@@ -327,7 +327,7 @@ with an environment variable (shown in parentheses below).
         georef_min_gnss_factors: 3
         georef_max_sigma_yaw_deg: 10.0  # [deg] (MOLA_MAPPER_GEOREF_MAX_SIGMA_YAW)
 
-        use_imu_gravity: true           # (MOLA_MAPPER_USE_GRAVITY)
+        use_imu_gravity: false          # (MOLA_MAPPER_USE_GRAVITY): off, see below
         imu_gravity_sigma_deg: 3.0      # (MOLA_MAPPER_GRAVITY_SIGMA_DEG)
 
         loop_closure_robust_huber_k: 1.5      # (MOLA_MAPPER_LC_HUBER_K)

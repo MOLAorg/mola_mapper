@@ -30,6 +30,7 @@
 #define MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS 1
 #endif
 #include <mola_mapper/GlobalGraph.h>
+#include <mola_mapper/GravityReading.h>
 #include <mola_mapper/GyroIntegration.h>
 #include <mola_mapper/LoopConsistency.h>
 #include <mola_mapper/LoopOdometryCheck.h>
@@ -266,12 +267,6 @@ private:
   bool attach_wheel_odom_locked(std::size_t idx);
   void add_wheel_odom_sample_locked(const mrpt::obs::CObservationOdometry & odo);
 
-  struct ImuSample
-  {
-    mrpt::Clock::time_point stamp;
-    mrpt::math::TVector3D acc;
-  };
-
   Parameters params_;
   std::regex gnss_labels_re_;
   std::regex imu_labels_re_;
@@ -295,7 +290,7 @@ private:
   /// Attached images not written to a file yet: (keyframe index, slot). A
   /// closer image may still replace them.
   std::vector<std::pair<std::size_t, std::string>> unwritten_images_;
-  std::deque<ImuSample> imu_samples_;
+  std::deque<AccSample> imu_samples_;
   /// Accelerometer readings of the first IMU matching imu_sensor_labels_re.
   std::string gravity_label_;
   mrpt::poses::CPose3D gravity_sensor_pose_;
@@ -401,8 +396,9 @@ private:
     const mrpt::serialization::CSerializable::Ptr & recordEntry);
   void add_gyro_sample_locked(const mrpt::obs::CObservationIMU & imu);
   void add_gravity_sample_locked(const mrpt::obs::CObservationIMU & imu);
-  /// Returns false if the IMU readings before the keyframe are not enough.
-  bool attach_gravity_locked(Keyframe & kf);
+  /// Gravity reading of keyframe `idx` (already in keyframes_). Returns false if
+  /// the IMU readings before it are not enough.
+  bool attach_gravity_locked(std::size_t idx);
   /// See Parameters::record_input.
   std::unique_ptr<MapperInputRecorder> recorder_;
   /// Keyframes inserted before the IMU readings of their window arrived.

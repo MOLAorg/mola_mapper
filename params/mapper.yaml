@@ -128,7 +128,12 @@ params:
     georef_min_gnss_factors: 3
     georef_max_sigma_yaw_deg: ${MOLA_MAPPER_GEOREF_MAX_SIGMA_YAW|10.0}  # [deg]
 
-    use_imu_gravity: ${MOLA_MAPPER_USE_GRAVITY|true}
+    # Gravity factors from the averaged accelerometer. Off by default: each
+    # reading keeps the vehicle acceleration (1-3 deg off for a walking or
+    # legged platform), and the soft rotation of the odometry chain lets them
+    # tilt an accurate LiDAR-inertial trajectory, which is already gravity
+    # aligned. Kept for front ends without an IMU of their own:
+    use_imu_gravity: ${MOLA_MAPPER_USE_GRAVITY|false}
     imu_gravity_sigma_deg: ${MOLA_MAPPER_GRAVITY_SIGMA_DEG|3.0}
 
     loop_closure_robust_huber_k: ${MOLA_MAPPER_LC_HUBER_K|1.5}

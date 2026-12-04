@@ -44,10 +44,14 @@ struct LoopConsistencyParams
   /// along the odometry path [m].
   double neighborhood = 50.0;
   /// Cycle error limits: a floor plus a fraction of the odometry path in the cycle.
+  /// The cycle error of two correct loops is mostly that of their two edges, and
+  /// grows little with the odometry between their ends, so the fractions are
+  /// small: a limit that grows faster than the odometry drifts makes the far
+  /// comparisons blind to errors the near ones see (votes are not weighted).
   double max_xyz = 1.0;             ///< [m]
   double max_xyz_per_m = 0.04;      ///< [m/m]
   double max_ang_deg = 3.0;         ///< [deg]
-  double max_ang_deg_per_m = 0.03;  ///< [deg/m]
+  double max_ang_deg_per_m = 0.01;  ///< [deg/m]
   /// Limit on the vertical part of the cycle error (0: off), also a floor plus a
   /// fraction of the odometry path in the cycle. A gravity aligned front end
   /// drifts slowest in height, so this limit is tighter, and it also compares
@@ -91,10 +95,14 @@ struct LoopForConsistency
  *  the set of loops, not on the order they arrived in, and a loop rejected early
  *  is accepted again once enough correct loops around it agree with it.
  *
- *  Votes are not weighted by distance: with the tolerance growing with the path
- *  in the cycle, a loop matched a few meters off along the street can be
- *  consistent with correct loops far enough away (e.g. 4.5 m off with loops more
- *  than ~45 m away at the default 4 %), which dilutes the vote against it. */
+ *  Votes are not weighted by distance, and a tie is not an outlier: with the
+ *  tolerance growing with the path in the cycle, a far comparison can miss an
+ *  error that a near one sees, and its vote dilutes the one against the loop.
+ *  E.g. a loop 4 deg off in heading is consistent with loops 30-50 m of cycle
+ *  path away at 3 deg + 0.03 deg/m, but not at the default 0.01 deg/m; and one
+ *  matched 4.5 m off along the street is consistent with correct loops more
+ *  than ~45 m of cycle path away at the default 4 % (front ends drift more in
+ *  translation than in heading). */
 class LoopConsistencyGate
 {
 public:

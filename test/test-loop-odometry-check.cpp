@@ -173,6 +173,54 @@ void test_vertical_limit_tilted_keyframes()
   ASSERT_(cSide.accepted);
 }
 
+void test_tilt_limit()
+{
+  // A straight corridor, a keyframe per meter, exact odometry, with the
+  // keyframes pitched 5 deg up (the limit is about the vertical of the odometry
+  // frame, not of the vehicle).
+  std::vector<CPose3D> odo;
+  for (int k = 0; k < 100; k++) {
+    odo.emplace_back(k, 0, 0, 0, mrpt::DEG2RAD(-5.0), 0);
+  }
+  const std::size_t i = 10;
+  const std::size_t j = 40;
+  mola::mapper::LoopOdometryCheckParams p;
+  p.max_tilt_deg = 1.0;
+  p.max_tilt_deg_per_m = 0.005;  // 1.15 deg over these 30 m
+
+  // The last keyframe as the loop has it, rotated about the given axis:
+  const auto loopWith = [&](double yawDeg, double pitchDeg, double rollDeg) {
+    const auto & last = odo[j];
+    const CPose3D rotated =
+      last +
+      CPose3D(0, 0, 0, mrpt::DEG2RAD(yawDeg), mrpt::DEG2RAD(pitchDeg), mrpt::DEG2RAD(rollDeg));
+    return check_loop_against_odometry(odo, i, j, rotated - odo[i], p);
+  };
+
+  const auto ok = loopWith(0, 0, 0);
+  ASSERT_(ok.accepted);
+  ASSERT_LT_(ok.tilt_error_deg, 1e-6);
+
+  // A heading error is not a tilt (yaw drift is what loops correct):
+  const auto yaw = loopWith(3.0, 0, 0);
+  ASSERT_LT_(yaw.tilt_error_deg, 0.3);
+  ASSERT_(yaw.accepted);
+
+  const auto pitch = loopWith(0, 3.0, 0);
+  const auto roll = loopWith(0, 0, -2.0);
+  std::cout << "tilted loops: " << pitch.tilt_error_deg << " deg (pitch), " << roll.tilt_error_deg
+            << " deg (roll) over " << pitch.distance_traveled << " m\n";
+  ASSERT_NEAR_(pitch.tilt_error_deg, 3.0, 0.05);
+  ASSERT_NEAR_(roll.tilt_error_deg, 2.0, 0.05);
+  ASSERT_(!pitch.accepted);
+  ASSERT_(!roll.accepted);
+  ASSERT_(loopWith(0, 0.8, 0).accepted);
+
+  // Disabled:
+  p.max_tilt_deg = 0;
+  ASSERT_(loopWith(0, 3.0, 0).accepted);
+}
+
 }  // namespace
 
 int main()
@@ -182,6 +230,7 @@ int main()
     test_false_loops_rejected();
     test_vertical_limit();
     test_vertical_limit_tilted_keyframes();
+    test_tilt_limit();
     std::cout << "All tests passed.\n";
     return 0;
   } catch (const std::exception & e) {

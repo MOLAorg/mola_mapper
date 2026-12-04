@@ -159,9 +159,18 @@ params:
     max_xyz_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_XYZ_PER_M|0.10}
     max_ang_deg: 5.0         # [deg]
     max_ang_deg_per_m: 0.03  # [deg/m]
-    # Optional limit on the vertical part alone (stacked floors; 0: off):
-    max_z: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z|0}  # [m]
-    max_z_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M|0.008}  # [m/m]
+    # Limit on the vertical part alone: rejects matches between stacked floors
+    # with a similar layout, whose 3D error the limits above still tolerate
+    # (0: off):
+    max_z: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z|1.0}  # [m]
+    # Room for the vertical drift of a degenerate front end (1.3 % measured on
+    # water); stacked floors are 3 m apart over a few tens of meters:
+    max_z_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M|0.02}  # [m/m]
+    # Limit on the tilt alone (roll and pitch of the loop end against the
+    # odometry, which drifts slowly there): rejects registrations that would
+    # tilt the map by degrees (0: off):
+    max_tilt_deg: ${MOLA_MAPPER_LC_ODOMETRY_MAX_TILT|1.0}  # [deg]
+    max_tilt_deg_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_TILT_PER_M|0.005}  # [deg/m]
   # Reject loops inconsistent with most of their neighbor loops (cycles closed
   # through the odometry between their ends), e.g. a place matched to the wrong
   # one in a repetitive scene. Decided again for the whole neighborhood as new

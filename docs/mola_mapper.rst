@@ -360,8 +360,10 @@ with an environment variable (shown in parentheses below).
         max_xyz_per_m: 0.10              # (MOLA_MAPPER_LC_ODOMETRY_MAX_XYZ_PER_M)
         max_ang_deg: 5.0                 # [deg]
         max_ang_deg_per_m: 0.03          # [deg/m]
-        max_z: 0                         # [m] vertical limit, 0: off (MOLA_MAPPER_LC_ODOMETRY_MAX_Z)
-        max_z_per_m: 0.008               # [m/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M)
+        max_z: 1.0                       # [m] vertical limit, 0: off (MOLA_MAPPER_LC_ODOMETRY_MAX_Z)
+        max_z_per_m: 0.02                # [m/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M)
+        max_tilt_deg: 1.0                # [deg] tilt limit, 0: off (MOLA_MAPPER_LC_ODOMETRY_MAX_TILT)
+        max_tilt_deg_per_m: 0.005        # [deg/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_TILT_PER_M)
       loop_closure_consistency_check: true  # (MOLA_MAPPER_LC_CONSISTENCY_CHECK)
       loop_closure_consistency:
         neighborhood: 50.0               # [m] along the odometry path, at both ends
@@ -391,11 +393,16 @@ with an environment variable (shown in parentheses below).
    is a false match (e.g. repetitive geometry) and is rejected. Over a short
    distance the odometry drift is small, so this mostly removes short range false
    loops and loops matched facing the wrong way.
-   Optionally (``max_z`` > 0), a tighter limit applies to the vertical error alone
-   (z of the odometry frame), which rejects matches between stacked floors. Its
-   per meter allowance must stay below the floor height over the loop length, but
-   above the vertical drift of the odometry, so it depends on the scene and the
-   front end.
+   A tighter limit applies to the vertical error alone (z of the odometry frame,
+   ``max_z``, 1 m plus 2 cm per meter), which rejects matches between stacked
+   floors with a similar layout. Its per meter allowance must stay below the floor
+   height over the loop length, but above the vertical drift of the odometry.
+   Another one applies to the tilt alone (``max_tilt_deg``, 1 deg plus 0.005 deg
+   per meter): the angle between the vertical of the loop end as the odometry has
+   it and as the loop predicts it. The roll and pitch of LiDAR odometry drift
+   slowly, so a loop that would tilt the map by degrees over a short path is a
+   wrong registration, even when its translation looks right. Set either to 0 to
+   disable it.
 
    Over a long loop the odometry drift allows almost anything, so loops are also
    checked against each other: two loops whose ends are near each other (along

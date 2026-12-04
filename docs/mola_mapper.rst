@@ -371,7 +371,7 @@ with an environment variable (shown in parentheses below).
         max_xyz: 1.0                     # [m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ)
         max_xyz_per_m: 0.04              # [m/m] of odometry path in the cycle (MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ_PER_M)
         max_ang_deg: 3.0                 # [deg] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG)
-        max_ang_deg_per_m: 0.03          # [deg/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M)
+        max_ang_deg_per_m: 0.01          # [deg/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M)
         max_z: 1.0                       # [m] vertical cycle error, 0: off (MOLA_MAPPER_LC_CONSISTENCY_MAX_Z)
         max_z_per_m: 0.01                # [m/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_Z_PER_M)
         vertical_neighborhood: 100.0     # [m] vertical comparisons only, at both ends
@@ -433,9 +433,16 @@ with an environment variable (shown in parentheses below).
    that agree with each other, the wrong ones win until more correct loops
    arrive. Of three visits to a place, loops pass1-pass3 and pass2-pass3 are
    never compared (their first keyframes are far apart along the path). Votes
-   are not weighted by distance: since the tolerance grows with the path in the
-   cycle, a loop matched a few meters off can look consistent with correct loops
-   far enough away (4.5 m off, with loops over ~45 m away at 4 %).
+   are not weighted by distance, so the limits only grow with the path in the
+   cycle as fast as the odometry drifts: the cycle of two correct loops closes
+   with about the error of their two edges, nearly independent of the path
+   between them, and a faster growing limit makes far comparisons blind to an
+   error that near ones see. The angle limit grows 0.01 deg/m: at 0.03 deg/m, a
+   loop 4 deg off in heading, inconsistent with its two nearest neighbors, was
+   consistent with two loops 30-50 m of cycle path away, and that tie kept it.
+   Front ends drift more in translation, so a loop matched a few meters off can
+   still look consistent with correct loops far enough away (4.5 m off, with
+   loops over ~45 m of cycle path away at 4 %).
 
    The vertical part of the cycle error has its own, tighter limit (``max_z``,
    ``max_z_per_m``): a gravity aligned front end drifts slowest in height. It

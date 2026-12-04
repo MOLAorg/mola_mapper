@@ -51,7 +51,8 @@ struct Run
 };
 
 Run make_run(
-  double scale1, double cornerDeg1, double scale2, double cornerDeg2, bool reverse = false)
+  double scale1, double cornerDeg1, double scale2, double cornerDeg2, bool reverse = false,
+  double driftDegPerM2 = 0)
 {
   Run r;
   CPose3D gt;
@@ -77,9 +78,10 @@ Run make_run(
     const double corner = second ? cornerDeg2 : cornerDeg1;
     const CPose3D inc = r.gt[k + 1] - r.gt[k];
     const bool turn = std::abs(inc.yaw()) > 1.0;
+    const double drift = second ? mrpt::DEG2RAD(driftDegPerM2) * inc.translation().norm() : 0.0;
     const CPose3D step(
       inc.x() * (1 + scale), inc.y() * (1 + scale), 0,
-      inc.yaw() + (turn ? mrpt::DEG2RAD(corner) : 0.0), 0, 0);
+      inc.yaw() + (turn ? mrpt::DEG2RAD(corner) : 0.0) + drift, 0, 0);
     odo = odo + step;
     path += step.translation().norm();
   }
@@ -114,6 +116,12 @@ LoopForConsistency correct(const Run & r, std::size_t i, bool reverse = false)
 LoopForConsistency aliased(const Run & r, std::size_t i, double offset = 4.5)
 {
   return make_loop(r, i, revisit(i, false), CPose3D(offset, 0, 0, 0, 0, 0));
+}
+
+/// A loop off in heading by `deg`, with no translation error.
+LoopForConsistency heading_off(const Run & r, std::size_t i, double deg)
+{
+  return make_loop(r, i, revisit(i, false), CPose3D(0, 0, 0, mrpt::DEG2RAD(deg), 0, 0));
 }
 
 std::set<std::size_t> accepted_from(const LoopConsistencyGate & g)
@@ -181,7 +189,9 @@ void test_single_neighbor_does_not_decide()
 void test_tie_is_not_an_outlier()
 {
   // X is consistent with C1, C2 and inconsistent with B1, B2 (2 of 4); the B
-  // ones are consistent with everything but X. A tie keeps X.
+  // ones are consistent with everything but X. A tie keeps X: here the far C
+  // ones (a loose 1 m + 0.02 m/m) cannot see an error that the near B ones see,
+  // so nothing tells the wrong side apart (see the heading case below).
   LoopConsistencyParams p;
   p.max_xyz = 1.0;
   p.max_xyz_per_m = 0.02;
@@ -194,6 +204,65 @@ void test_tie_is_not_an_outlier()
            make_loop(r, 30, revisit(30, false), plus), make_loop(r, 35, revisit(35, false), plus),
            make_loop(r, 40, revisit(40, false), minus)})
       .empty());
+}
+
+void test_heading_off_loop_against_far_neighbors()
+{
+  // A loop 3.9 deg off in heading, between two correct loops 2 m away at both
+  // ends, and two more 28-32 m away. The cycles with the near ones close with
+  // 3.9 deg, over their limit. With the angle limit growing 0.03 deg/m of path
+  // in the cycle, the far ones (56-64 m of path) allow 4.7-4.9 deg and find it
+  // consistent: a 2-2 tie, which kept it. At the default, they can tell too.
+  const Run r = make_run(0, 0, 0, 0);
+  const std::vector<LoopForConsistency> loops = {
+    correct(r, 20), correct(r, 24), correct(r, 50), correct(r, 54), heading_off(r, 22, 3.9)};
+  {
+    LoopConsistencyParams p;
+    p.max_ang_deg_per_m = 0.03;
+    LoopConsistencyGate g(p);
+    ASSERT_(g.add(loops).empty());
+  }
+  LoopConsistencyGate g{LoopConsistencyParams()};
+  const auto changed = g.add(loops);
+  ASSERT_EQUAL_(changed.size(), 1U);
+  ASSERT_EQUAL_(changed.at(0), 4U);
+  ASSERT_((accepted_from(g) == std::set<std::size_t>{20, 24, 50, 54}));
+}
+
+void test_correct_loop_between_heading_off_ones()
+{
+  // The opposite case: a correct loop between two loops 3.9 deg off in heading
+  // (which agree with each other), and two more correct ones 28-32 m away. The
+  // correct one is outvoted only if the far ones cannot tell the wrong ones apart.
+  const Run r = make_run(0, 0, 0, 0);
+  const std::vector<LoopForConsistency> loops = {
+    heading_off(r, 20, 3.9), heading_off(r, 24, 3.9), correct(r, 22), correct(r, 50),
+    correct(r, 54)};
+  {
+    // A tie for the correct one, one vote against each wrong one: all kept.
+    LoopConsistencyParams p;
+    p.max_ang_deg_per_m = 0.03;
+    LoopConsistencyGate g(p);
+    ASSERT_(g.add(loops).empty());
+  }
+  LoopConsistencyGate g{LoopConsistencyParams()};
+  (void)g.add(loops);
+  ASSERT_((accepted_from(g) == std::set<std::size_t>{22, 50, 54}));
+}
+
+void test_heading_drift_within_limits()
+{
+  // Correct loops all along a lap revisited with an odometry drifting 2 deg per
+  // 100 m in heading, twice the per meter allowance of the angle limit: the
+  // cycles of loops up to 50 m apart at both ends stay within the floor.
+  for (const bool reverse : {false, true}) {
+    const Run r = make_run(0.01, 0.3, 0.02, 0.3, reverse, 0.02);
+    LoopConsistencyGate g{LoopConsistencyParams()};
+    for (std::size_t i = 2; i < LAP - 2; i += 4) {
+      (void)g.add({correct(r, i, reverse)});
+    }
+    ASSERT_EQUAL_(g.rejected_count(), 0U);
+  }
 }
 
 void test_aliased_first_then_correct_majority()
@@ -586,6 +655,9 @@ int main()
     test_aliased_loop_rejected();
     test_single_neighbor_does_not_decide();
     test_tie_is_not_an_outlier();
+    test_heading_off_loop_against_far_neighbors();
+    test_correct_loop_between_heading_off_ones();
+    test_heading_drift_within_limits();
     test_aliased_first_then_correct_majority();
     test_order_independent();
     test_symmetric();

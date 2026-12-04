@@ -24,6 +24,8 @@
 #include <mrpt/core/exceptions.h>
 #include <mrpt/math/wrap2pi.h>
 #include <mrpt/obs/CObservationGPS.h>
+#include <mrpt/obs/CObservationIMU.h>
+#include <mrpt/obs/CSensoryFrame.h>
 #include <mrpt/topography/conversions.h>
 
 #include <cmath>
@@ -499,6 +501,63 @@ void test_gyro_fixes_turn_heading_errors()
 /** The saved graph input reloads with everything the solver uses, including
  *  the geo-reference guess, so an offline re-optimization starts where the
  *  online one did. */
+/** Gravity readings that keep a vehicle acceleration (here a constant 1.5 deg
+ *  sideways, as in a long turn) must not tilt an accurate odometry chain: by
+ *  default they only enter the graph once it has loop closures (or GNSS). */
+void test_gravity_factors_need_loops()
+{
+  const auto gt = ground_truth();
+  GlobalGraphInput in;
+  in.keyframes = drifting_odometry(gt, 0.0);
+  const double bias = mrpt::DEG2RAD(1.5);
+  for (auto & kf : in.keyframes) {
+    auto imu = mrpt::obs::CObservationIMU::Create();
+    imu->sensorLabel = "imu";
+    imu->timestamp = kf.stamp;
+    imu->set(mrpt::obs::IMU_X_ACC, 0.0);
+    imu->set(mrpt::obs::IMU_Y_ACC, 9.81 * std::sin(bias));
+    imu->set(mrpt::obs::IMU_Z_ACC, 9.81 * std::cos(bias));
+    auto sf = mrpt::obs::CSensoryFrame::Create();
+    sf->insert(imu);
+    kf.aux_observations = sf;
+  }
+  const auto maxDeviation = [&](const std::vector<CPose3D> & est) {
+    double m = 0;
+    for (std::size_t i = 0; i < est.size(); i++) {
+      m = std::max(m, position_error(est[i], in.keyframes[i].pose_in_source.mean));
+    }
+    return m;
+  };
+
+  GlobalGraphParams p;
+  p.use_gnss = false;
+  ASSERT_(p.use_imu_gravity && p.imu_gravity_require_loops);
+  const auto noLoops = mola::mapper::optimize_global_graph(in, p);
+  ASSERT_EQUAL_(noLoops.num_gravity_factors, 0U);
+  ASSERT_LT_(maxDeviation(noLoops.poses), 1e-6);
+
+  // Without the requirement, the readings bend the chain:
+  p.imu_gravity_require_loops = false;
+  const auto always = mola::mapper::optimize_global_graph(in, p);
+  ASSERT_EQUAL_(always.num_gravity_factors, in.keyframes.size());
+
+  // With a (correct) loop closure, they are used:
+  p.imu_gravity_require_loops = true;
+  mola::mapper::GlobalGraphLoopEdge lc;
+  lc.from = 5;
+  lc.to = gt.size() - 1;
+  lc.relative_pose.mean = gt.back() - gt[lc.from];
+  lc.relative_pose.cov.setDiagonal(1e-4);
+  in.loops.push_back(lc);
+  const auto withLoop = mola::mapper::optimize_global_graph(in, p);
+  ASSERT_EQUAL_(withLoop.num_gravity_factors, in.keyframes.size());
+
+  std::cout << "Biased gravity readings: max deviation from the odometry "
+            << maxDeviation(noLoops.poses) << " m without loops, " << maxDeviation(always.poses)
+            << " m if always used\n";
+  ASSERT_GT_(maxDeviation(always.poses), 0.01);
+}
+
 void test_graph_input_round_trip()
 {
   const auto gt = ground_truth();
@@ -584,6 +643,7 @@ int main()
     test_rtk_threshold_and_window();
     test_false_gnss_height_is_dropped();
     test_graph_input_round_trip();
+    test_gravity_factors_need_loops();
     std::cout << "All tests passed.\n";
     return 0;
   } catch (const std::exception & e) {

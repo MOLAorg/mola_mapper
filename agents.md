@@ -134,7 +134,10 @@ Keys `P(i)` (keyframe poses in `{map}`), `T(0)` (T_enu_to_map). Factors:
   without touching the horizontal fit; readings
   reporting an RTK-grade sigma (`gnss_rtk_*`) get their own floor and a Huber kernel, and
   soften the chain edges near them (`edge_near_rtk()`), so the fixes win where LIO slips;
-- gravity: `mola_georeferencing::add_imu_gravity_factors`;
+- gravity: `mola_georeferencing::add_imu_gravity_factors`, 10 deg each, only once the graph
+  has loop or GNSS factors (`imu_gravity_require_loops`): the 1 s accelerometer means are biased
+  per keyframe (vehicle acceleration, a constant mounting or accelerometer tilt) and correlated,
+  so against the odometry chain alone they tilt an accurate LIO trajectory;
 - gyro: `BetweenFactor<Pose3>` with free translation (sigma 1e3 m);
 - wheel odometry (if attached; `use_wheel_odometry`): forward and lateral translation of the
   increment in the frame of the first keyframe (`ExpressionFactor<Point3>`, vertical free),

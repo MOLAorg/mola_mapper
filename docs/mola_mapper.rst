@@ -328,7 +328,8 @@ with an environment variable (shown in parentheses below).
         georef_max_sigma_yaw_deg: 10.0  # [deg] (MOLA_MAPPER_GEOREF_MAX_SIGMA_YAW)
 
         use_imu_gravity: true           # (MOLA_MAPPER_USE_GRAVITY)
-        imu_gravity_sigma_deg: 3.0      # (MOLA_MAPPER_GRAVITY_SIGMA_DEG)
+        imu_gravity_require_loops: true # only with loops or GNSS (MOLA_MAPPER_GRAVITY_REQUIRE_LOOPS)
+        imu_gravity_sigma_deg: 10.0     # (MOLA_MAPPER_GRAVITY_SIGMA_DEG)
 
         loop_closure_robust_huber_k: 1.5      # (MOLA_MAPPER_LC_HUBER_K)
         loop_closure_min_sigma_xyz: 0.05      # [m] (MOLA_MAPPER_LC_MIN_SIGMA_XYZ)

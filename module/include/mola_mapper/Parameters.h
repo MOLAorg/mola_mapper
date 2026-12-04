@@ -150,7 +150,14 @@ struct GlobalGraphParams
   /** @name Gravity (averaged accelerometer, CObservationIMU in the keyframes)
      * @{ */
   bool use_imu_gravity = true;
-  double imu_gravity_sigma_deg = 3.0;
+  /** Only while the graph has loop closures or GNSS factors. The readings are
+   *  biased per keyframe (the vehicle acceleration, a constant mounting or
+   *  accelerometer tilt) and strongly correlated along the path: against the
+   *  odometry chain alone they tilt it, while in a graph made rigid by loops
+   *  only their long-baseline average, which corrects the slow tilt drift of
+   *  the front end, survives. */
+  bool imu_gravity_require_loops = true;
+  double imu_gravity_sigma_deg = 10.0;
   /** @} */
 
   /** @name Loop closure edges

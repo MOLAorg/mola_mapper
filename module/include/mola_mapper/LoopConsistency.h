@@ -48,6 +48,15 @@ struct LoopConsistencyParams
   double max_xyz_per_m = 0.04;      ///< [m/m]
   double max_ang_deg = 3.0;         ///< [deg]
   double max_ang_deg_per_m = 0.03;  ///< [deg/m]
+  /// Limit on the vertical part of the cycle error (0: off), also a floor plus a
+  /// fraction of the odometry path in the cycle. A gravity aligned front end
+  /// drifts slowest in height, so this limit is tighter, and it also compares
+  /// loops up to `vertical_neighborhood` apart. There, only a vertical
+  /// disagreement counts: a loop one floor off is caught by loops too far away
+  /// for the full cycle, which do not outvote the near ones when they agree.
+  double max_z = 1.0;                    ///< [m]
+  double max_z_per_m = 0.01;             ///< [m/m]
+  double vertical_neighborhood = 100.0;  ///< [m], at both ends
   /// A loop is an outlier when inconsistent with at least this many of the
   /// accepted loops it is compared with, and with more than half of them (a tie
   /// is not an outlier).
@@ -101,7 +110,8 @@ public:
   [[nodiscard]] const LoopForConsistency & loop(std::size_t i) const { return loops_.at(i); }
   [[nodiscard]] std::size_t rejected_count() const;
 
-  /// Whether two loops are compared (nothing) and, if so, consistent.
+  /// Whether two loops are compared (nothing) and, if so, consistent. Beyond
+  /// `neighborhood`, they are only compared when they disagree vertically.
   [[nodiscard]] std::optional<bool> consistent(
     const LoopForConsistency & a, const LoopForConsistency & b) const;
 

@@ -182,6 +182,11 @@ params:
     max_xyz_per_m: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ_PER_M|0.04}  # [m/m] of odometry path in the cycle
     max_ang_deg: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG|3.0}  # [deg]
     max_ang_deg_per_m: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M|0.03}  # [deg/m]
+    # Vertical cycle error, 0: off. Also compares loops up to vertical_neighborhood
+    # apart, where only a vertical disagreement counts (one floor off):
+    max_z: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_Z|1.0}  # [m]
+    max_z_per_m: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_Z_PER_M|0.01}  # [m/m] of odometry path in the cycle
+    vertical_neighborhood: 100.0  # [m] along the odometry path, at both ends
     min_inconsistent: 2
 
   # Outputs, written at the end (empty: not written):

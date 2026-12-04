@@ -371,6 +371,9 @@ with an environment variable (shown in parentheses below).
         max_xyz_per_m: 0.04              # [m/m] of odometry path in the cycle (MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ_PER_M)
         max_ang_deg: 3.0                 # [deg] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG)
         max_ang_deg_per_m: 0.03          # [deg/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M)
+        max_z: 1.0                       # [m] vertical cycle error, 0: off (MOLA_MAPPER_LC_CONSISTENCY_MAX_Z)
+        max_z_per_m: 0.01                # [m/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_Z_PER_M)
+        vertical_neighborhood: 100.0     # [m] vertical comparisons only, at both ends
         min_inconsistent: 2
 
    The detector is the ``mola_sm_loop_closure`` frame-to-frame engine, used only
@@ -424,6 +427,15 @@ with an environment variable (shown in parentheses below).
    are not weighted by distance: since the tolerance grows with the path in the
    cycle, a loop matched a few meters off can look consistent with correct loops
    far enough away (4.5 m off, with loops over ~45 m away at 4 %).
+
+   The vertical part of the cycle error has its own, tighter limit (``max_z``,
+   ``max_z_per_m``): a gravity aligned front end drifts slowest in height. It
+   also compares loops up to ``vertical_neighborhood`` apart, too far for the
+   full cycle, and there only a disagreement counts as a vote (agreement does
+   not outvote the near loops). This catches a place matched to the same place
+   one floor up or down over a long loop, whose vertical error is within the
+   odometry check's allowance for that distance but not for the short odometry
+   segments between its ends and those of the other loops.
 
    Note that the default of
    ``loop_closure_enabled`` in the C++ ``Parameters`` struct is ``false``; the

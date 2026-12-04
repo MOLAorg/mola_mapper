@@ -380,6 +380,62 @@ void test_far_at_one_end_not_compared()
   ASSERT_EQUAL_(g.rejected_count(), 0U);
 }
 
+void test_floor_off_caught_vertically()
+{
+  // A place matched to the same place one floor up, 80 m along the path from the
+  // correct loops: too far for the full cycle, not for its vertical part
+  // (1 m + 0.01 m/m of the 160 m of odometry in the cycle).
+  const Run r = make_run(0, 0, 0, 0);
+  const auto floorOff = [&](std::size_t i, double dz) {
+    return make_loop(r, i, revisit(i, false), CPose3D(0, 0, dz, 0, 0, 0));
+  };
+  {
+    LoopConsistencyGate g{LoopConsistencyParams()};
+    ASSERT_(g.add({correct(r, 20), correct(r, 25)}).empty());
+    ASSERT_EQUAL_(g.add({floorOff(100, 3.6)}).size(), 1U);
+    ASSERT_(!g.is_accepted(2));
+    ASSERT_(g.is_accepted(0) && g.is_accepted(1));
+  }
+  {
+    // Within the vertical drift allowed over that cycle:
+    LoopConsistencyGate g{LoopConsistencyParams()};
+    ASSERT_(g.add({correct(r, 20), correct(r, 25)}).empty());
+    ASSERT_(g.add({floorOff(100, 2.0)}).empty());
+  }
+  {
+    // A single correct loop does not decide (a tie), a second one does:
+    LoopConsistencyGate g{LoopConsistencyParams()};
+    ASSERT_(g.add({correct(r, 20)}).empty());
+    ASSERT_(g.add({floorOff(100, 3.6)}).empty());
+    const auto changed = g.add({correct(r, 25)});
+    ASSERT_EQUAL_(changed.size(), 1U);
+    ASSERT_EQUAL_(changed.front(), 1U);
+  }
+  {
+    // With the vertical limit off, those loops are not compared:
+    LoopConsistencyParams p;
+    p.max_z = 0;
+    LoopConsistencyGate g(p);
+    ASSERT_(!g.consistent(correct(r, 20), floorOff(100, 3.6)).has_value());
+    ASSERT_(g.add({correct(r, 20), correct(r, 25)}).empty());
+    ASSERT_(g.add({floorOff(100, 3.6)}).empty());
+  }
+}
+
+void test_far_vertical_agreement_is_not_a_vote()
+{
+  // A loop matched 4.5 m off along the street, outvoted by its three neighbors,
+  // stays rejected although five more loops 60-90 m away agree with it in height:
+  const Run r = make_run(0, 0, 0, 0);
+  LoopConsistencyGate g{LoopConsistencyParams()};
+  ASSERT_(g.add({correct(r, 20), correct(r, 25), correct(r, 30)}).empty());
+  ASSERT_(g.add({correct(r, 90), correct(r, 95), correct(r, 100), correct(r, 105), correct(r, 110)})
+            .empty());
+  ASSERT_(!g.consistent(aliased(r, 27), correct(r, 100)).has_value());
+  ASSERT_EQUAL_(g.add({aliased(r, 27)}).size(), 1U);
+  ASSERT_EQUAL_(g.rejected_count(), 1U);
+}
+
 void test_other_chain_not_compared()
 {
   const LoopConsistencyParams p;
@@ -538,6 +594,8 @@ int main()
     test_worst_outlier_first();
     test_exact_tie_drops_older_pair();
     test_far_at_one_end_not_compared();
+    test_floor_off_caught_vertically();
+    test_far_vertical_agreement_is_not_a_vote();
     test_other_chain_not_compared();
     test_mapper();
     std::cout << "All tests passed.\n";

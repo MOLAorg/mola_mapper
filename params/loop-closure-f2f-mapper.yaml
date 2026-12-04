@@ -3,7 +3,8 @@
 #
 # It imports the shared frame-to-frame pipeline and changes only:
 #  - the ICP core: point-to-point on the decimated clouds instead of GICP, since
-#    cov2cov scores genuine cross-pass loops too low to accept them;
+#    cov2cov scores genuine cross-pass loops too low to accept them, with a
+#    pairing threshold that always reaches its final value (see icp_settings);
 #  - a wider ICP basin and a global registration initial guess, so loop
 #    candidates several meters off (accumulated drift) can still converge
 #    (where that match is ambiguous, e.g. repetitive structures, ICP starts
@@ -53,6 +54,22 @@ params:
   kiss_matcher_min_inliers: "${KISS_MATCHER_MIN_INLIERS|5}"
 
 icp_settings:
+  # The pairing threshold decays geometrically from LC_ICP_INITIAL_SIGMA to
+  # LC_ICP_FINAL_SIGMA over LC_ICP_ANNEAL_ITERATIONS (at most LC_ICP_MAX_ITERATIONS,
+  # so the final value, which also scores the quality, is always reached), then
+  # stays there for the remaining iterations. There is no stop on small steps: at
+  # a wide threshold nearly every point is paired, the steps vanish, and the
+  # result would be the coarse solution (a linear 100-iteration anneal stopped
+  # that way at a few meters in most runs, giving edges several times less
+  # accurate than the odometry).
+  params:
+    maxIterations: ${LC_ICP_MAX_ITERATIONS|30}
+    minAbsStep_trans: 0
+    minAbsStep_rot: 0
+    quality_checkpoints:
+      - iteration: ${LC_ICP_QUALITY_CHECKPOINT|24}
+        minimum_quality: 0.03
+
   solvers:
     - class: mp2p_icp::Solver_GaussNewton
       params:
@@ -60,12 +77,12 @@ icp_settings:
         robustKernel: "${MOLA_LC_ROBUST_KERNEL|RobustKernel::GemanMcClure}"
         # Point-to-point residuals are in meters: the kernel scale follows the
         # annealed pairing threshold.
-        robustKernelScale: "sqrt(0.5*max(SIGMA_FINAL, SIGMA_INIT-(SIGMA_INIT-SIGMA_FINAL)*ICP_ITERATION/100))" # sqrt() keeps the schedule this was tuned at, now that the scale is squared
+        robustKernelScale: "sqrt(0.5*max(SIGMA_FINAL, SIGMA_INIT*exp(min(1.0, ICP_ITERATION/min(${LC_ICP_ANNEAL_ITERATIONS|20}, ${LC_ICP_MAX_ITERATIONS|30}))*log(SIGMA_FINAL/SIGMA_INIT))))" # sqrt() keeps the scale this was tuned at, now that it is squared
 
   matchers:
     - class: mp2p_icp::Matcher_Points_DistanceThreshold
       params:
-        threshold: "max(SIGMA_FINAL, SIGMA_INIT-(SIGMA_INIT-SIGMA_FINAL)*ICP_ITERATION/100)" # [m]
+        threshold: "max(SIGMA_FINAL, SIGMA_INIT*exp(min(1.0, ICP_ITERATION/min(${LC_ICP_ANNEAL_ITERATIONS|20}, ${LC_ICP_MAX_ITERATIONS|30}))*log(SIGMA_FINAL/SIGMA_INIT)))" # [m]
         thresholdAngularDeg: 0
         pairingsPerPoint: 1
         allowMatchAlreadyMatchedGlobalPoints: true # faster

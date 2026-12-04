@@ -84,6 +84,17 @@ if(mola_test_datasets_FOUND)
     MOLA_TEST_WAREHOUSE_SIMPLEMAP="${mola_test_datasets_DIR}/../datasets/simplemaps/mvsim-warehouse01.simplemap"
     MOLA_MAPPER_LC_PIPELINE="${PROJECT_SOURCE_DIR}/params/loop-closure-f2f-mapper.yaml"
   )
+  mola_add_test(
+    TARGET  test-loop-edge-accuracy
+    SOURCES test-loop-edge-accuracy.cpp
+    LINK_LIBRARIES
+      mola::mola_mapper
+  )
+  target_compile_definitions(test-loop-edge-accuracy PRIVATE
+    MOLA_SM_LC_PIPELINES_DIR="${MOLA_SM_LC_PIPELINES_DIR}"
+    MOLA_TEST_WAREHOUSE_SIMPLEMAP="${mola_test_datasets_DIR}/../datasets/simplemaps/mvsim-warehouse01.simplemap"
+    MOLA_MAPPER_LC_PIPELINE="${PROJECT_SOURCE_DIR}/params/loop-closure-f2f-mapper.yaml"
+  )
   target_compile_definitions(test-local-map-corrections PRIVATE
     MOLA_SM_LC_PIPELINES_DIR="${MOLA_SM_LC_PIPELINES_DIR}"
     MOLA_TEST_WAREHOUSE_SIMPLEMAP="${mola_test_datasets_DIR}/../datasets/simplemaps/mvsim-warehouse01.simplemap"

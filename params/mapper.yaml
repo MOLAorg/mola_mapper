@@ -128,8 +128,15 @@ params:
     georef_min_gnss_factors: 3
     georef_max_sigma_yaw_deg: ${MOLA_MAPPER_GEOREF_MAX_SIGMA_YAW|10.0}  # [deg]
 
+    # Gravity factors from the averaged accelerometer, only once loop closures or
+    # GNSS make the graph more than the odometry chain: each reading is biased
+    # (the vehicle acceleration, a constant mounting or accelerometer tilt of
+    # about 0.5 deg) and the biases are correlated along the path, so against
+    # the chain alone they tilt an accurate trajectory. With loops, their long
+    # baseline average corrects the slow tilt drift of the front end:
     use_imu_gravity: ${MOLA_MAPPER_USE_GRAVITY|true}
-    imu_gravity_sigma_deg: ${MOLA_MAPPER_GRAVITY_SIGMA_DEG|3.0}
+    imu_gravity_require_loops: ${MOLA_MAPPER_GRAVITY_REQUIRE_LOOPS|true}
+    imu_gravity_sigma_deg: ${MOLA_MAPPER_GRAVITY_SIGMA_DEG|10.0}
 
     loop_closure_robust_huber_k: ${MOLA_MAPPER_LC_HUBER_K|1.5}
     loop_closure_min_sigma_xyz: ${MOLA_MAPPER_LC_MIN_SIGMA_XYZ|0.05}  # [m]

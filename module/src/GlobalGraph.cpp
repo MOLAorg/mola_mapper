@@ -417,7 +417,9 @@ GlobalGraphResult optimize_global_graph(
   add_loop_factors(fg, in, params, out);
   add_wheel_odometry_factors(fg, in, params, out);
   add_gyro_factors(fg, in, params, out);
-  if (params.use_imu_gravity) {
+  if (
+    params.use_imu_gravity &&
+    (!params.imu_gravity_require_loops || out.num_loop_factors + out.num_gnss_factors > 0)) {
     add_gravity_factors(fg, values, auxMap, params, out);
   }
 

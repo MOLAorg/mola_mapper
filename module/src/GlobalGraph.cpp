@@ -50,6 +50,7 @@ namespace
 {
 using gtsam::symbol_shorthand::P;  // P(i): vehicle pose of keyframe i, in {map}
 using gtsam::symbol_shorthand::T;  // T(0): T_enu_to_map
+using gtsam::symbol_shorthand::B;  // B(0): IMU mounting tilt correction (gravity readings)
 
 /// Sigma of the components a factor leaves unconstrained [m].
 constexpr double FREE_SIGMA = 1e3;
@@ -356,7 +357,9 @@ void add_gravity_factors(
   const GlobalGraphParams & params, GlobalGraphResult & out)
 {
   const auto imuFrames = mola::extract_imu_frames_from_sm(auxMap);
-  if (params.imu_gravity_robust_k <= 0 && params.imu_gravity_gate_chi2 <= 0) {
+  if (
+    params.imu_gravity_robust_k <= 0 && params.imu_gravity_gate_chi2 <= 0 &&
+    !params.imu_gravity_estimate_mounting_tilt) {
     // All the keyframes already have their P(i), so the helper adds no new variable:
     std::set<std::size_t> allKeys;
     for (std::size_t i = 0; i < auxMap.size(); i++) {
@@ -374,6 +377,16 @@ void add_gravity_factors(
   if (params.imu_gravity_robust_k > 0) {
     model = gtsam::noiseModel::Robust::Create(
       gtsam::noiseModel::mEstimator::Huber::Create(params.imu_gravity_robust_k), model);
+  }
+  if (params.imu_gravity_estimate_mounting_tilt && !values.exists(B(0))) {
+    values.insert(B(0), gtsam::Pose3::Identity());
+    // Tilt (rotation about the sensor x and y axes) free within a few degrees;
+    // the rest pinned (unobservable from gravity):
+    gtsam::Vector6 s;
+    const double tilt = mrpt::DEG2RAD(params.imu_gravity_mounting_tilt_sigma_deg);
+    s << tilt, tilt, 1e-6, 1e-6, 1e-6, 1e-6;
+    fg.emplace_shared<gtsam::PriorFactor<gtsam::Pose3>>(
+      B(0), gtsam::Pose3::Identity(), gtsam::noiseModel::Diagonal::Sigmas(s));
   }
   // Up in {map}, from the current T_enu_to_map estimate:
   const auto Tenu = values.at<gtsam::Pose3>(T(0));
@@ -394,8 +407,21 @@ void add_gravity_factors(
         continue;
       }
     }
-    fg.emplace_shared<mola::factors::MeasuredGravityFactor>(
-      T(0), P(f.kf_index), sensorOnVehicle, *f.normalizedAcc, model);
+    if (params.imu_gravity_estimate_mounting_tilt) {
+      // The reading, rotated by the sensor pose corrected with B(0), must be up in ENU:
+      const gtsam::Pose3_ Tenu_(T(0));
+      const gtsam::Pose3_ Pi_(P(f.kf_index));
+      const gtsam::Pose3_ Ps_(sensorOnVehicle);
+      const gtsam::Pose3_ B_(B(0));
+      const gtsam::Point3_ meas(gtsam::Point3(*f.normalizedAcc));
+      const auto pred = gtsam::rotate(
+        gtsam::rotation(gtsam::compose(Tenu_, gtsam::compose(Pi_, gtsam::compose(Ps_, B_)))), meas);
+      fg.emplace_shared<gtsam::ExpressionFactor<gtsam::Point3>>(
+        model, gtsam::Point3(0, 0, 1), pred);
+    } else {
+      fg.emplace_shared<mola::factors::MeasuredGravityFactor>(
+        T(0), P(f.kf_index), sensorOnVehicle, *f.normalizedAcc, model);
+    }
     out.num_gravity_factors++;
   }
 }

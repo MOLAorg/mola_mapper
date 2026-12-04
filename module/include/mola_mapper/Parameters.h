@@ -162,6 +162,9 @@ struct GlobalGraphParams
   double imu_gravity_robust_k = 0;
   /// Readings whose angle to the current estimate exceeds this chi2 (in sigmas^2) are dropped (0: none).
   double imu_gravity_gate_chi2 = 0;
+  /// Estimate a constant tilt of the IMU mounting (or accelerometer bias) with the gravity factors.
+  bool imu_gravity_estimate_mounting_tilt = false;
+  double imu_gravity_mounting_tilt_sigma_deg = 3.0;  ///< prior [deg]
   double lio_tilt_prior_sigma_deg = 0;
   double lio_tilt_prior_spacing = 50.0;  ///< [m]
   double imu_gravity_sigma_deg = 3.0;

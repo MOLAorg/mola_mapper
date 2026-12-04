@@ -143,6 +143,8 @@ params:
     imu_gravity_require_loops: ${MOLA_MAPPER_GRAVITY_REQUIRE_LOOPS|false}
     imu_gravity_robust_k: ${MOLA_MAPPER_GRAVITY_ROBUST_K|0}
     imu_gravity_gate_chi2: ${MOLA_MAPPER_GRAVITY_GATE_CHI2|0}
+    imu_gravity_estimate_mounting_tilt: ${MOLA_MAPPER_GRAVITY_MOUNTING_TILT|false}
+    imu_gravity_mounting_tilt_sigma_deg: ${MOLA_MAPPER_GRAVITY_MOUNTING_TILT_SIGMA|3.0}
     lio_tilt_prior_spacing: ${MOLA_MAPPER_LIO_TILT_PRIOR_SPACING|50.0}
 
     loop_closure_robust_huber_k: ${MOLA_MAPPER_LC_HUBER_K|1.5}

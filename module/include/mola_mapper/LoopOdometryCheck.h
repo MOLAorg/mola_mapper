@@ -43,6 +43,15 @@ struct LoopOdometryCheckParams
   double max_z = 0;            ///< [m]
   double max_z_per_m = 0.008;  ///< [m/m]
 
+  /** Optional limit on the tilt alone: the angle between the vertical of the
+   *  last keyframe as the odometry has it and as the loop predicts it. The
+   *  front end attitude is gravity referenced at start and drifts slowly in
+   *  roll and pitch, so a loop that tilts the map by degrees over a short
+   *  path is a wrong registration (e.g. ring patterns of sparse clouds).
+   *  max_tilt_deg <= 0 disables it. */
+  double max_tilt_deg = 0;            ///< [deg]
+  double max_tilt_deg_per_m = 0.005;  ///< [deg/m]
+
   void loadFrom(const mrpt::containers::yaml & cfg);
 };
 
@@ -52,6 +61,7 @@ struct LoopOdometryCheck
   double xyz_error = 0;          ///< [m]
   double ang_error_deg = 0;      ///< [deg]
   double z_error = 0;            ///< vertical, in the odometry frame [m]
+  double tilt_error_deg = 0;     ///< angle between both verticals of the last keyframe [deg]
   bool accepted = true;
 };
 

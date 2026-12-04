@@ -37,6 +37,9 @@ void LoopConsistencyParams::loadFrom(const mrpt::containers::yaml & cfg)
   MCP_LOAD_OPT(cfg, max_xyz_per_m);
   MCP_LOAD_OPT(cfg, max_ang_deg);
   MCP_LOAD_OPT(cfg, max_ang_deg_per_m);
+  MCP_LOAD_OPT(cfg, max_z);
+  MCP_LOAD_OPT(cfg, max_z_per_m);
+  MCP_LOAD_OPT(cfg, vertical_neighborhood);
   MCP_LOAD_OPT(cfg, min_inconsistent);
 }
 
@@ -71,17 +74,31 @@ std::optional<bool> LoopConsistencyGate::consistent(
   }
   const double dFrom = std::abs(x.from_path - y.from_path);
   const double dTo = std::abs(x.to_path - y.to_path);
-  if (dFrom > params_.neighborhood || dTo > params_.neighborhood) {
+  const bool near = dFrom <= params_.neighborhood && dTo <= params_.neighborhood;
+  const bool nearVertically = params_.max_z > 0 && dFrom <= params_.vertical_neighborhood &&
+                              dTo <= params_.vertical_neighborhood;
+  if (!near && !nearVertically) {
     return std::nullopt;
   }
   // x.from -> x.to -> y.to -> y.from -> x.from:
   const CPose3D cycle = x.relative_pose + (y.to_odometry - x.to_odometry) +
                         (CPose3D() - y.relative_pose) + (x.from_odometry - y.from_odometry);
   const double pathInCycle = dFrom + dTo;
+  // Vertical part of the cycle error, along the vertical of the odometry frame:
+  const double errZ = std::abs((x.from_odometry + cycle).z() - x.from_odometry.z());
+  const bool verticalOk =
+    params_.max_z <= 0 || errZ <= params_.max_z + params_.max_z_per_m * pathInCycle;
+  if (!near) {
+    // Too far apart for the full cycle: only a vertical disagreement counts.
+    if (verticalOk) {
+      return std::nullopt;
+    }
+    return false;
+  }
   const double errXyz = cycle.translation().norm();
   const double errAngDeg =
     mrpt::RAD2DEG(mrpt::poses::Lie::SO<3>::log(cycle.getRotationMatrix()).norm());
-  return errXyz <= params_.max_xyz + params_.max_xyz_per_m * pathInCycle &&
+  return verticalOk && errXyz <= params_.max_xyz + params_.max_xyz_per_m * pathInCycle &&
          errAngDeg <= params_.max_ang_deg + params_.max_ang_deg_per_m * pathInCycle;
 }
 

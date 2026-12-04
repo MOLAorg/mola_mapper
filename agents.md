@@ -158,11 +158,12 @@ and a `T(0)` azimuth sigma below `georef_max_sigma_yaw_deg`.
 - Loop closure thread: `mola_sm_loop_closure` `analyze()` (detection only) over the keyframe
   map, incremental scans plus a full one every `loop_closure_full_scan_every_n`; new edges
   merged in order, except those contradicting the odometry chain between their keyframes
-  (`check_loop_against_odometry()`: floor + fraction of the distance traveled, optionally a
-  tighter vertical one against stacked floors; only within one
+  (`check_loop_against_odometry()`: floor + fraction of the distance traveled, and tighter
+  vertical (stacked floors) and tilt (wrong registrations) ones, both on by default; only within one
   source frame, so a front end that restarts must use a new `source_frame_id`), then those
   inconsistent with most of their neighbor loops (`LoopConsistencyGate`: cycles of two loops and
-  the odometry between their ends; each group of neighbor loops is decided again from scratch
+  the odometry between their ends, with a tighter vertical limit that also reaches loops up to
+  `vertical_neighborhood` apart, where only a vertical disagreement counts; each group of neighbor loops is decided again from scratch
   when a loop joins it, off `state_mtx_`, so loops can be dropped and accepted again; `loops_`
   is the accepted ones). Proposed and odometry-rejected pairs (`loop_pairs_`,
   `rejected_loop_pairs_`) are excluded from later scans (exact

@@ -2,6 +2,15 @@
 Changelog for package mola_mapper
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Loop closure: vertical and tilt limits against the odometry, on by default (`#45 <https://github.com/MOLAorg/mola_mapper/issues/45>`_)
+* Loop closure ICP: anneal the pairing threshold down to its final value, never past the iteration limit (`#44 <https://github.com/MOLAorg/mola_mapper/issues/44>`_)
+* Loop consistency: a tighter vertical limit that also compares loops further apart, and an angle limit that grows 0.01 deg/m of cycle path (`#45 <https://github.com/MOLAorg/mola_mapper/issues/45>`_, `#47 <https://github.com/MOLAorg/mola_mapper/issues/47>`_)
+* Gravity factors only once the graph has loops or GNSS, 10 deg each (`#46 <https://github.com/MOLAorg/mola_mapper/issues/46>`_)
+* Use mrpt::gtsam_wrappers directly: requires MRPT >= 3.6.2 (`#48 <https://github.com/MOLAorg/mola_mapper/issues/48>`_)
+* Contributors: Jose Luis Blanco-Claraco
+
 0.2.0 (2026-12-01)
 ------------------
 * GNSS: readings with an RTK-grade reported accuracy get their own uncertainty floor, a Huber kernel and a more flexible odometry chain around them (gnss_rtk_* parameters), so they can correct a front end that slips. (`#36 <https://github.com/MOLAorg/mola_mapper/issues/36>`_)

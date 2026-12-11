@@ -24,7 +24,7 @@
   <depend version_gte="1.5.0">mola_sm_loop_closure</depend> <!-- bev global registration -->
   <depend>mp2p_icp</depend>
   <depend>mrpt_maps</depend>
-  <depend>mrpt_poses</depend>
+  <depend version_gte="3.6.2">mrpt_poses</depend> <!-- gtsam_wrappers::to_mrpt_se3_pdf() -->
 
   <doc_depend>doxygen</doc_depend>
 

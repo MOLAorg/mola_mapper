@@ -241,8 +241,8 @@ test-camera-director.
 
 ## Compatibility gates
 
-Last checked 2026-11-30, against the binary sync of humble, jazzy, kilted (active until its EOL is
-announced) and lyrical, and rosdistro for rolling (no synced binaries for its platform yet).
+Last checked 2026-12-11, against the binary sync of humble, jazzy and lyrical (kilted is EOL), and
+rosdistro for rolling (no synced binaries for its platform yet).
 MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versions are dead code.
 
 | Gate | Used in | Provided by | First version | Added | In all active distros |
@@ -250,7 +250,6 @@ MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versi
 | `__has_include(<mola_kernel/interfaces/ImuBiasSource.h>)` (`MOLA_MAPPER_HAS_IMU_BIAS_SOURCE`) | `module/src/Mapper.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0), lyrical (3.3.0) |
 | `__has_include(<mola_kernel/interfaces/LocalMapCorrectionSource.h>)` (`MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS`) | `Mapper.{h,cpp}`, `test-local-map-corrections.cpp`, `test-loop-consistency.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0), lyrical (3.3.0) |
 | `MOLA_KERNEL_VIZ_HAS_CAMERA_ORIENTATION` | `Mapper_GUI.cpp` | mola_kernel | 3.6.0 | 2026-11-17 | no: jazzy (3.4.0), kilted (3.5.0), lyrical (3.3.0) |
-| `MRPT_VERSION >= 0x030602` | `module/src/mrpt_gtsam_compat.h` | MRPT | 3.6.2 | 2026-11-06 | no: lyrical (3.3.1) |
 | `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT` | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
 | `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
 | `__has_include(<mp2p_icp/keyframe_metadata.h>)`, `MP2P_ICP_HAS_KEYFRAME_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mp2p_icp | mp2p_icp 3.3.0 (unreleased) | 2026-11-30 | no |

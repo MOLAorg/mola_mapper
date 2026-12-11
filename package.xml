@@ -5,7 +5,7 @@
 -->
 <package format="3">
   <name>mola_mapper</name>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <description>Central SLAM package: online fusion of LIO/VIO/IMU/GNSS/wheels with loop closure and geo-referencing, based on MOLA and MRPT components</description>
 
   <maintainer email="joseluisblancoc@gmail.com">Jose-Luis Blanco-Claraco</maintainer>

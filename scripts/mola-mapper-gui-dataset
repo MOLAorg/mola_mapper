@@ -10,6 +10,10 @@
 # (lio_smoother_mapper_from_<input>.yaml). Any MOLA_* variable set by the caller
 # wins, e.g. MOLA_WITH_GUI=false MOLA_QUIT_ON_DATASET_END=true for a headless run,
 # MOLA_MAPPER_LOOP_CLOSURE=false, or MOLA_MAPPER_OUTPUT_TUM=out.tum.
+#
+# With --offline-replay (or MOLA_OFFLINE_REPLAY=true), runs are reproducible: the
+# front end gets the defaults of mola-lo-gui-<profile> for that mode, and the
+# mapper scans and solves on data time (MOLA_MAPPER_DATA_TIME_SCHEDULE).
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
@@ -62,6 +66,14 @@ if [ ! -f "$launch" ]; then
   exit 1
 fi
 
-MOLA_ODOMETRY_PIPELINE_YAML=$(mola_lo_pipeline_yaml)
-export MOLA_ODOMETRY_PIPELINE_YAML
-exec mola-cli "$launch" "${MOLA_LO_EXTRA_ARGS[@]}"
+# Offline replay, if these mola_lidar_odometry scripts know it (they set the
+# front end defaults for it in mola_lo_exec_gui):
+if declare -F mola_lo_offline_replay_requested >/dev/null &&
+  mola_lo_offline_replay_requested "${MOLA_LO_EXTRA_ARGS[@]}"; then
+  : "${MOLA_MAPPER_DATA_TIME_SCHEDULE:=true}"
+  export MOLA_MAPPER_DATA_TIME_SCHEDULE
+fi
+
+MOLA_LO_LAUNCHS_DIR=$mapper_launchs
+MOLA_LO_LAUNCH_FILE=$(basename "$launch")
+mola_lo_exec_gui

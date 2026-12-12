@@ -143,6 +143,7 @@ void Parameters::loadFrom(const mrpt::containers::yaml & cfg)
   }
   MCP_LOAD_OPT(cfg, enable_optimizer_thread);
   MCP_LOAD_OPT(cfg, optimizer_min_period);
+  MCP_LOAD_OPT(cfg, data_time_schedule);
 
   MCP_LOAD_OPT(cfg, local_map_corrections);
 

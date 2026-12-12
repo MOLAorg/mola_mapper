@@ -51,9 +51,10 @@ struct ReplayStats
 
 /** Feeds a mapper with the entries of a recorded input (Parameters::record_input)
  *  in their order. The mapper must have been initialized without its background
- *  threads (enable_optimizer_thread and enable_loop_closure_thread false): the
- *  loop closure scans and solves run here instead, as the threads would, but at
- *  fixed periods of data time. finalize() is not called. */
+ *  threads (enable_optimizer_thread and enable_loop_closure_thread false) and
+ *  without data_time_schedule: the loop closure scans and solves run here
+ *  instead, as the threads would, but at fixed periods of data time
+ *  (DataTimeSchedule). finalize() is not called. */
 ReplayStats replay_mapper_input(
   Mapper & mapper, const std::string & inputFile, const ReplayOptions & options = {});
 

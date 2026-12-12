@@ -82,8 +82,8 @@ for the outputs, ``MOLA_GUI_PREVIEW_SENSORS=true`` for the raw sensor windows
 Reproducible runs
 ~~~~~~~~~~~~~~~~~~
 
-With ``--offline-replay`` (MOLA newer than 3.8.0), no input is dropped and two
-runs give identical maps: each dataset entry is delivered once every module is
+With ``--offline-replay`` (MOLA and mola_lidar_odometry newer than 3.8.0), no
+input is dropped and two runs give identical maps: each dataset entry is delivered once every module is
 done with the previous one, the front end runs with the defaults of
 ``mola-lo-gui-<name> --offline-replay``, and the mapper runs its loop closure
 scans and solves on data time (``data_time_schedule``), in the keyframe insertion
@@ -97,7 +97,8 @@ deterministic mode:
    MOLA_WITH_GUI=false MOLA_QUIT_ON_DATASET_END=true MOLA_TIME_WARP=0 \
      MOLA_MAPPER_OUTPUT_TUM=mapper.tum mola-mapper-gui-kitti 07 --offline-replay
 
-With ``mola-cli`` and a launch file, set those variables yourself, besides the
+With ``mola-cli`` and a launch file, or with older mola_lidar_odometry scripts
+(the launcher then sets none of them), set those variables yourself, besides the
 ones of the launch file (here ``KITTI_BASE_DIR`` and ``KITTI_SEQ``):
 
 .. code-block:: bash

@@ -85,11 +85,13 @@ Launchers exist for `conslam`, `fomo`, `geode`, `grandtour`, `hilti2022`, `kitti
 `newer-college`, `ntu-viral`, `oxford-spires`, `rosbag1`, `rosbag2` and `vbr`. Variables set by the
 caller win, e.g. `MOLA_WITH_GUI=false MOLA_QUIT_ON_DATASET_END=true` for a headless run.
 
-Add `--offline-replay` (MOLA newer than 3.8.0) for a lossless and reproducible run: each
-dataset entry is delivered once every module is done with the previous one, and the mapper
-runs its loop closure scans and solves on data time (`MOLA_MAPPER_DATA_TIME_SCHEDULE`), so
-two runs give identical maps. The live place partition (`MOLA_WITH_MAP_PARTITION`) is not
-reproducible yet.
+Add `--offline-replay` (MOLA and mola_lidar_odometry newer than 3.8.0) for a lossless and
+reproducible run: each dataset entry is delivered once every module is done with the previous
+one, and the mapper runs its loop closure scans and solves on data time
+(`MOLA_MAPPER_DATA_TIME_SCHEDULE`), so two runs give identical maps. With older
+mola_lidar_odometry scripts, the launcher does not set it: export it as `true`, with the front
+end variables of the [docs](docs/mola_mapper.rst). The live place partition
+(`MOLA_WITH_MAP_PARTITION`) is not reproducible yet.
 
 ```bash
 mola-mapper-gui-kitti 07 --offline-replay

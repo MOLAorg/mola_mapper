@@ -58,7 +58,12 @@ void Mapper::start_loop_closure_thread()
     }
   }
   engine->setMinLoggingLevel(verbosity);
-  engine->initialize(mola::load_yaml_file(params_.loop_closure_pipeline_file));
+  auto lcCfg = mola::load_yaml_file(params_.loop_closure_pipeline_file);
+  if (params_.data_time_schedule && lcCfg.has("params")) {
+    // Reproducible scans: one thread inside each candidate registration.
+    lcCfg["params"]["deterministic"] = true;
+  }
+  engine->initialize(lcCfg);
   lc_engine_ = engine;
 
   if (!params_.enable_loop_closure_thread) {

@@ -35,7 +35,8 @@ Separate MOLA modules, composed by `mola-cli-launchs/*.yaml`:
   its own online geo-reference. Optionally it tracks IMU biases
   (`MOLA_NAVSTATE_IMU_BIAS_TRACKING`) and offers them as `mola::ImuBiasSource`.
 - `mola::mapper::Mapper` (ExecutableBase, RawDataConsumer, MapSourceBase,
-  DiagnosticsProvider, SharedKeyframeMap, LocalMapCorrectionSource) is NOT a NavStateFilter.
+  DiagnosticsProvider, SharedKeyframeMap, LocalMapCorrectionSource, BusyStatusProvider) is NOT
+  a NavStateFilter.
   After solves with new loops it advertises a `LocalMapCorrection`; LIO then pulls
   the keyframes around its newest one (ids are indices in `keyframes_`, poses
   relative to it) and rebuilds its local map. Off by default (`local_map_corrections`): in
@@ -64,6 +65,7 @@ module/include/mola_mapper/
   MapperInputLog.h  record (record_input, background writer) / read the mapper input
   MapperReplay.h    replay_mapper_input(): feeds a thread-less Mapper, scans and solves
                     at fixed periods of data time (bit-exact with one TBB thread)
+  DataTimeSchedule.h  when scans and solves are due on data time (the replay, data_time_schedule)
 module/src/         Mapper.cpp, Mapper_LoopClosure.cpp, Mapper_GUI.cpp, GlobalGraph*.cpp, ...
 apps/mola-mapper-reoptimize.cpp   re-solves a saved graph input with other parameters
 apps/mola-mapper-cli.cpp          replays a recorded mapper input (tuning, reproducible runs)
@@ -158,6 +160,12 @@ and a `T(0)` azimuth sigma below `georef_max_sigma_yaw_deg`.
 ## Threads
 
 - Optimizer thread: re-solves after new data, at most every `optimizer_min_period`.
+- `data_time_schedule` (offline replays: `mola-mapper-gui-<profile> --offline-replay` sets it):
+  no optimizer nor loop closure thread; the scans and solves due by `DataTimeSchedule` (the
+  replay's) run in `insert_keyframe_impl()`, after the state lock, before the insertion
+  returns, so the driver's wait for the front end covers them (`isBusy()` is always false), and
+  the detector runs with `deterministic: true`. `onEndOfInput()` and `finalize()` attach the
+  gravity of the keyframes still waiting for IMU readings.
 - Loop closure thread: `mola_sm_loop_closure` `analyze()` (detection only) over the keyframe
   map, incremental scans plus a full one every `loop_closure_full_scan_every_n`; new edges
   merged in order, except those contradicting the odometry chain between their keyframes
@@ -236,6 +244,7 @@ heading errors, RTK fixes vs a slipping front end and which edges they soften, a
 height), test-gyro-integration, test-mapper-ingestion (GNSS/gravity/gyro attachment,
 outputs), test-loop-odometry-check, test-loop-consistency, test-lc-wait-idle,
 test-loop-edge-accuracy (loop edges of the production LC pipeline against the true poses),
+test-data-time-schedule,
 test-graph-visualization (GUI scene, no visualizer needed), test-keyframe-map-visualization,
 test-camera-director.
 
@@ -252,4 +261,6 @@ MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versi
 | `MOLA_KERNEL_VIZ_HAS_CAMERA_ORIENTATION` | `Mapper_GUI.cpp` | mola_kernel | 3.6.0 | 2026-11-17 | no: jazzy (3.4.0) |
 | `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT` | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | 3.7.0 | 2026-11-30 | no: humble (3.6.0), jazzy (3.4.0) |
 | `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | 3.7.0 | 2026-11-30 | no: humble (3.6.0), jazzy (3.4.0) |
+| `MOLA_KERNEL_HAS_BUSY_STATUS_PROVIDER` | `Mapper.{h,cpp}`, `test-data-time-schedule.cpp` | mola_kernel | 3.9.0 | 2026-12-12 | no: not released yet |
+| `declare -F mola_lo_offline_replay_requested` | `scripts/mola-mapper-gui-dataset` | mola_lidar_odometry | after 3.8.0 | 2026-12-12 | no: not released yet |
 | `__has_include(<mp2p_icp/keyframe_metadata.h>)`, `MP2P_ICP_HAS_KEYFRAME_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mp2p_icp | 3.3.0 | 2026-11-30 | no: humble (3.2.1), jazzy (3.1.0) |

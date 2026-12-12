@@ -120,6 +120,16 @@ void Mapper::initialize(const mrpt::containers::yaml & cfg)
   params_ = Parameters();
   params_.loadFrom(cfg["params"]);
 
+  // Scans and solves on data time, in insert_keyframe_impl(), instead of the threads:
+  data_time_schedule_.reset();
+  if (params_.data_time_schedule) {
+    params_.enable_optimizer_thread = false;
+    params_.enable_loop_closure_thread = false;
+    data_time_schedule_.emplace(
+      params_.loop_closure_enabled, params_.loop_closure_check_period_sec,
+      params_.optimizer_min_period);
+  }
+
   use_gnss_input_ = !params_.gnss_sensor_labels_re.empty();
   use_imu_input_ = params_.use_imu && !params_.imu_sensor_labels_re.empty();
   if (use_gnss_input_) {
@@ -197,7 +207,8 @@ void Mapper::initialize(const mrpt::containers::yaml & cfg)
     << ", gyro IMU=" << (use_gyro_input_ ? params_.gyro_sensor_labels_re : "none")
     << ", wheel odometry=" << (use_wheel_odom_input_ ? params_.wheel_odom_sensor_labels_re : "none")
     << ", images=" << (use_image_input_ ? params_.image_sensor_labels_re : "none")
-    << ", loop closure=" << (params_.loop_closure_enabled ? "on" : "off"));
+    << ", loop closure=" << (params_.loop_closure_enabled ? "on" : "off")
+    << (params_.data_time_schedule ? ", scans and solves on data time" : ""));
   {
     auto lck = mrpt::lockHelper(state_mtx_);
     map_file_ = params_.output_simplemap;
@@ -224,6 +235,14 @@ void Mapper::onQuit()
   gui_stop_animation();
   finalize();
 }
+
+#if defined(MOLA_KERNEL_HAS_BUSY_STATUS_PROVIDER)
+void Mapper::onEndOfInput()
+{
+  auto lck = mrpt::lockHelper(state_mtx_);
+  attach_pending_gravity_locked();
+}
+#endif
 
 // ---------------------------------------------------------------------------
 // Sensor input
@@ -385,6 +404,14 @@ void Mapper::add_gravity_sample_locked(const mrpt::obs::CObservationIMU & imu)
          mrpt::system::timeDifference(imu_samples_.front().stamp, imu.timestamp) > keep) {
     imu_samples_.pop_front();
   }
+}
+
+void Mapper::attach_pending_gravity_locked()
+{
+  for (const auto idx : pending_gravity_) {
+    attach_gravity_locked(keyframes_.at(idx));
+  }
+  pending_gravity_.clear();
 }
 
 Mapper::AttachResult Mapper::attach_nearest_locked(
@@ -661,6 +688,7 @@ std::optional<SharedKeyframeMap::KeyFrameID> Mapper::insert_keyframe_impl(
                                              : GyroBias{{0, 0, 0}, params_.gyro_bias_sigma, false};
 
   KeyFrameID id = 0;
+  DataTimeSchedule::Steps steps;
   {
     auto lck = mrpt::lockHelper(state_mtx_);
     if (finalized_) {
@@ -723,10 +751,25 @@ std::optional<SharedKeyframeMap::KeyFrameID> Mapper::insert_keyframe_impl(
 
     retry_pending_gnss_locked();
     retry_pending_images_locked();
+    if (data_time_schedule_) {
+      steps = data_time_schedule_->on_keyframe(req.timestamp);
+    }
   }
   optimizer_new_data_.store(true);
   notify_optimizer();
+  run_scheduled_steps(steps);
   return id;
+}
+
+void Mapper::run_scheduled_steps(const DataTimeSchedule::Steps & steps)
+{
+  // As the loop closure and optimizer threads would, in this order:
+  if (steps.scan) {
+    guarded(*this, "Loop closure scan", [this] { run_loop_closure_scan(false); });
+  }
+  if (steps.solve) {
+    guarded(*this, "Global graph solve", [this] { optimize_now(); });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1240,6 +1283,11 @@ void Mapper::finalize()
   stop_optimizer_thread();
   // The final scans below run in this thread and must not be aborted:
   lc_should_exit_.store(false);
+  {
+    // No more input, as in onEndOfInput():
+    auto lck = mrpt::lockHelper(state_mtx_);
+    attach_pending_gravity_locked();
+  }
 
   // Each step is guarded, so the outputs are written whatever fails before them:
   guarded(*this, "Final solve", [this] { optimize_now(); });

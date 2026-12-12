@@ -79,6 +79,37 @@ MOLA_QUIT_ON_DATASET_END=true`` for a headless run, ``MOLA_MAPPER_OUTPUT_TUM``
 for the outputs, ``MOLA_GUI_PREVIEW_SENSORS=true`` for the raw sensor windows
 (ROS 1 input).
 
+Reproducible runs
+~~~~~~~~~~~~~~~~~~
+
+With ``--offline-replay`` (MOLA newer than 3.8.0), no input is dropped and two
+runs give identical maps: each dataset entry is delivered once every module is
+done with the previous one, the front end runs with the defaults of
+``mola-lo-gui-<name> --offline-replay``, and the mapper runs its loop closure
+scans and solves on data time (``data_time_schedule``), in the keyframe insertion
+instead of in its background threads, with the loop closure detector in its
+deterministic mode:
+
+.. code-block:: bash
+
+   mola-mapper-gui-kitti 07 --offline-replay
+   # Headless, as fast as possible:
+   MOLA_WITH_GUI=false MOLA_QUIT_ON_DATASET_END=true MOLA_TIME_WARP=0 \
+     MOLA_MAPPER_OUTPUT_TUM=mapper.tum mola-mapper-gui-kitti 07 --offline-replay
+
+With ``mola-cli`` and a launch file, set those variables yourself, besides the
+ones of the launch file (here ``KITTI_BASE_DIR`` and ``KITTI_SEQ``):
+
+.. code-block:: bash
+
+   MOLA_ASYNC_BACKEND=false MOLA_DROP_STALE_SCANS=false \
+     MOLA_INCREMENTAL_MAP_ASYNC_REBUILD=false MOLA_MAPPER_DATA_TIME_SCHEDULE=true \
+     mola-cli --offline-replay \
+     $(ros2 pkg prefix mola_mapper)/share/mola_mapper/mola-cli-launchs/lio_smoother_mapper_from_kitti.yaml
+
+The live place partition (``MOLA_WITH_MAP_PARTITION=true``) is not reproducible
+yet: its updates follow wall-clock time.
+
 |
 
 .. _mola_mapper_interfaces:
@@ -342,6 +373,9 @@ with an environment variable (shown in parentheses below).
 
       enable_optimizer_thread: true
       optimizer_min_period: 1.0          # [s] (MOLA_MAPPER_OPTIMIZER_PERIOD)
+      # Scans and solves on data time, in the keyframe insertion (reproducible
+      # runs with mola-cli --offline-replay):
+      data_time_schedule: false          # (MOLA_MAPPER_DATA_TIME_SCHEDULE)
 
 .. dropdown:: Loop closure
    :icon: list-unordered

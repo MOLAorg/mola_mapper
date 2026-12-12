@@ -243,6 +243,15 @@ struct Parameters
   double optimizer_min_period = 1.0;
   /** @} */
 
+  /** Loop closure scans and solves at fixed periods of data time (keyframe
+   *  stamps: loop_closure_check_period_sec, optimizer_min_period), run in the
+   *  thread that inserts each keyframe, before the insertion returns, instead of
+   *  in the background threads (enable_optimizer_thread and
+   *  enable_loop_closure_thread are ignored). The loop closure detector runs
+   *  deterministic too. With an offline replay (`mola-cli --offline-replay`), a
+   *  run then depends only on its input. */
+  bool data_time_schedule = false;
+
   /** If true, after each solve with new loop closures the front ends are told
    *  (mola::LocalMapCorrectionSource), so they can rebuild their local maps
    *  from the corrected keyframes. */

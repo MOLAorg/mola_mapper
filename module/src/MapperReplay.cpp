@@ -17,12 +17,12 @@
  * @date   2026
  */
 
+#include <mola_mapper/DataTimeSchedule.h>
 #include <mola_mapper/MapperInputLog.h>
 #include <mola_mapper/MapperReplay.h>
 #include <mrpt/core/exceptions.h>
 #include <mrpt/system/datetime.h>
 
-#include <algorithm>
 #include <optional>
 #include <type_traits>
 #include <variant>
@@ -37,6 +37,9 @@ ReplayStats replay_mapper_input(
     !params.enable_optimizer_thread && !params.enable_loop_closure_thread,
     "replay_mapper_input(): the mapper must run without its background threads.");
   ASSERTMSG_(
+    !params.data_time_schedule,
+    "replay_mapper_input(): the mapper must not schedule its own scans and solves.");
+  ASSERTMSG_(
     params.record_input.empty(), "replay_mapper_input(): the mapper must not record its input.");
   const double lcPeriod = options.loop_closure_period >= 0 ? options.loop_closure_period
                                                            : params.loop_closure_check_period_sec;
@@ -45,9 +48,8 @@ ReplayStats replay_mapper_input(
 
   ReplayStats stats;
   MapperInputReader reader(inputFile);
+  DataTimeSchedule schedule(params.loop_closure_enabled, lcPeriod, solvePeriod);
   std::optional<mrpt::Clock::time_point> first;
-  std::optional<mrpt::Clock::time_point> lastSolve;
-  std::optional<mrpt::Clock::time_point> lastScan;
   mrpt::Clock::time_point now;
 
   while (auto entry = reader.next()) {
@@ -69,25 +71,17 @@ ReplayStats replay_mapper_input(
     if (!std::holds_alternative<RecordedKeyframe>(*entry)) {
       continue;
     }
-    // The schedule starts at the first keyframe (readings may come from other
-    // clocks, or long before):
     if (!first) {
       first = now;
-      lastSolve = now;
-      lastScan = now;
     }
-
     // As the loop closure and optimizer threads, in data time: a scan (with at
     // least loop_closure_min_new_keyframes new keyframes), then a solve.
-    if (
-      params.loop_closure_enabled &&
-      mrpt::system::timeDifference(*lastScan, now) >= std::max(0.1, lcPeriod)) {
-      lastScan = now;
+    const auto steps = schedule.on_keyframe(now);
+    if (steps.scan) {
       mapper.run_loop_closure_scan_now(false);
       stats.loop_closure_checks++;
     }
-    if (mrpt::system::timeDifference(*lastSolve, now) >= solvePeriod) {
-      lastSolve = now;
+    if (steps.solve) {
       mapper.optimize_now();
       stats.solves++;
     }

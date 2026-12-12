@@ -52,6 +52,7 @@ set(LIB_SOURCES
 )
 set(LIB_PUBLIC_HEADERS
   module/include/mola_mapper/CameraDirector.h
+  module/include/mola_mapper/DataTimeSchedule.h
   module/include/mola_mapper/GlobalGraph.h
   module/include/mola_mapper/GlobalGraphIO.h
   module/include/mola_mapper/GraphVisualization.h

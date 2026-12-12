@@ -28,6 +28,13 @@ mola_add_test(
 )
 
 mola_add_test(
+  TARGET  test-data-time-schedule
+  SOURCES test-data-time-schedule.cpp
+  LINK_LIBRARIES
+    mola::mola_mapper
+)
+
+mola_add_test(
   TARGET  test-camera-director
   SOURCES test-camera-director.cpp
   LINK_LIBRARIES

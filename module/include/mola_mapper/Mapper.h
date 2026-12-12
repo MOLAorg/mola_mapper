@@ -19,6 +19,9 @@
 #pragma once
 
 #include <mola_kernel/Georeferencing.h>
+#if __has_include(<mola_kernel/interfaces/BusyStatusProvider.h>)
+#include <mola_kernel/interfaces/BusyStatusProvider.h>
+#endif
 #include <mola_kernel/interfaces/DiagnosticsProvider.h>
 #include <mola_kernel/interfaces/ExecutableBase.h>
 #include <mola_kernel/interfaces/MapSourceBase.h>
@@ -29,6 +32,7 @@
 #include <mola_kernel/interfaces/LocalMapCorrectionSource.h>
 #define MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS 1
 #endif
+#include <mola_mapper/DataTimeSchedule.h>
 #include <mola_mapper/GlobalGraph.h>
 #include <mola_mapper/GyroIntegration.h>
 #include <mola_mapper/LoopConsistency.h>
@@ -112,6 +116,9 @@ class Mapper : public mola::ExecutableBase,
 #endif
                public mola::RawDataConsumer,
                public mola::MapSourceBase,
+#if defined(MOLA_KERNEL_HAS_BUSY_STATUS_PROVIDER)
+               public mola::BusyStatusProvider,
+#endif
                public mola::DiagnosticsProvider,
                public mola::SharedKeyframeMap
 {
@@ -135,6 +142,16 @@ public:
   void onNewObservation(const CObservation::ConstPtr & o) override;
   std::optional<KeyFrameID> requestInsertKeyframe(const KeyframeInsertRequest & req) override;
   void getDiagnostics(std::vector<mola::DiagnosticStatusMsg> & status) override;
+#if defined(MOLA_KERNEL_HAS_BUSY_STATUS_PROVIDER)
+  /** Always false: with `data_time_schedule`, the scans and solves run before
+   *  the keyframe insertion returns, so an offline driver waiting for the front
+   *  end waits for them too. Without it, the background threads follow
+   *  wall-clock periods, which no driver can wait for. */
+  [[nodiscard]] bool isBusy() const override { return false; }
+  /// No more input: the keyframes still waiting for IMU readings get their
+  /// gravity from the readings so far (finalize() does it too).
+  void onEndOfInput() override;
+#endif
 #if defined(MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT)
   /** The keyframes with their current estimates (map frame), for modules that
    *  annotate the map: the poses revision changes after each solve, the map is
@@ -403,6 +420,9 @@ private:
   void add_gravity_sample_locked(const mrpt::obs::CObservationIMU & imu);
   /// Returns false if the IMU readings before the keyframe are not enough.
   bool attach_gravity_locked(Keyframe & kf);
+  /// End of the input: the gravity of the keyframes in pending_gravity_, from
+  /// the readings so far.
+  void attach_pending_gravity_locked();
   /// See Parameters::record_input.
   std::unique_ptr<MapperInputRecorder> recorder_;
   /// Keyframes inserted before the IMU readings of their window arrived.
@@ -418,6 +438,11 @@ private:
   std::atomic_bool optimizer_new_data_{false};
   std::atomic<std::size_t> solves_{0};
   std::atomic<double> last_solve_seconds_{0};
+
+  /// With Parameters::data_time_schedule (under state_mtx_).
+  std::optional<DataTimeSchedule> data_time_schedule_;
+  /// Runs the scans and solves due after a keyframe, in the calling thread.
+  void run_scheduled_steps(const DataTimeSchedule::Steps & steps);
 
   void optimizer_thread_loop();
   void notify_optimizer();

@@ -145,6 +145,11 @@ params:
   enable_optimizer_thread: true
   optimizer_min_period: ${MOLA_MAPPER_OPTIMIZER_PERIOD|1.0}  # [s]
 
+  # Loop closure scans and solves at fixed periods of data time, in the thread
+  # that inserts each keyframe, instead of in background threads on wall-clock
+  # periods: with `mola-cli --offline-replay`, runs depend only on their input.
+  data_time_schedule: ${MOLA_MAPPER_DATA_TIME_SCHEDULE|false}
+
   # After a solve with new loop closures, tell the front ends, so they can
   # rebuild their local maps from the corrected keyframes. Off by default: it did
   # not improve the global map on average and degraded the front end trajectory.

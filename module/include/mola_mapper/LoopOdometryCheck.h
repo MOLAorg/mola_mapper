@@ -28,7 +28,18 @@
 namespace mola::mapper
 {
 /** Limits of the disagreement between a loop closure and the odometry chain: a
- *  floor plus a fraction of the distance traveled between the two keyframes. */
+ *  floor plus a fraction of the distance traveled between the two keyframes.
+ *
+ *  For the translation limits (3D and vertical), that distance counts at most
+ *  `max_path_per_extent` times the extent of the path (the farthest the odometry
+ *  got from the first keyframe): an attitude error moves the loop end by about
+ *  that error times the distance to it, so the translation drift of a well
+ *  constrained front end at a loop grows with how far it went, more than with how
+ *  long it walked within that area. With 2, a trip out and back counts in full,
+ *  and hundreds of meters walked within a few rooms do not. Front ends whose
+ *  translation drifts with the path itself (degenerate scenes) may need a larger
+ *  value; <= 0 counts the whole path. The angle limits grow with the whole path,
+ *  as the attitude drift does. */
 struct LoopOdometryCheckParams
 {
   double max_xyz = 2.0;             ///< [m]
@@ -52,16 +63,20 @@ struct LoopOdometryCheckParams
   double max_tilt_deg = 0;            ///< [deg]
   double max_tilt_deg_per_m = 0.005;  ///< [deg/m]
 
+  double max_path_per_extent = 2.0;  ///< [m/m]
+
   void loadFrom(const mrpt::containers::yaml & cfg);
 };
 
 struct LoopOdometryCheck
 {
-  double distance_traveled = 0;  ///< along the odometry chain [m]
-  double xyz_error = 0;          ///< [m]
-  double ang_error_deg = 0;      ///< [deg]
-  double z_error = 0;            ///< vertical, in the odometry frame [m]
-  double tilt_error_deg = 0;     ///< angle between both verticals of the last keyframe [deg]
+  double distance_traveled = 0;     ///< along the odometry chain [m]
+  double extent = 0;                ///< farthest keyframe from the first one [m]
+  double translation_distance = 0;  ///< the distance the translation limits grow with [m]
+  double xyz_error = 0;             ///< [m]
+  double ang_error_deg = 0;         ///< [deg]
+  double z_error = 0;               ///< vertical, in the odometry frame [m]
+  double tilt_error_deg = 0;        ///< angle between both verticals of the last keyframe [deg]
   bool accepted = true;
 };
 

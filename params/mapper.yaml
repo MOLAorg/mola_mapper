@@ -183,6 +183,11 @@ params:
     # tilt the map by degrees (0: off):
     max_tilt_deg: ${MOLA_MAPPER_LC_ODOMETRY_MAX_TILT|1.0}  # [deg]
     max_tilt_deg_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_TILT_PER_M|0.005}  # [deg/m]
+    # The distance the translation limits (3D, vertical) grow with counts at most
+    # this many times the farthest the odometry got from the first keyframe: a
+    # trip out and back counts in full, walking around within a few rooms does
+    # not (<= 0: the whole path, for front ends whose translation drifts with it):
+    max_path_per_extent: ${MOLA_MAPPER_LC_ODOMETRY_MAX_PATH_PER_EXTENT|2.0}  # [m/m]
   # Reject loops inconsistent with most of their neighbor loops (cycles closed
   # through the odometry between their ends), e.g. a place matched to the wrong
   # one in a repetitive scene. Decided again for the whole neighborhood as new

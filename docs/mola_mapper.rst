@@ -400,6 +400,7 @@ with an environment variable (shown in parentheses below).
         max_z_per_m: 0.02                # [m/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M)
         max_tilt_deg: 1.0                # [deg] tilt limit, 0: off (MOLA_MAPPER_LC_ODOMETRY_MAX_TILT)
         max_tilt_deg_per_m: 0.005        # [deg/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_TILT_PER_M)
+        max_path_per_extent: 2.0         # [m/m], <= 0: whole path (MOLA_MAPPER_LC_ODOMETRY_MAX_PATH_PER_EXTENT)
       loop_closure_consistency_check: true  # (MOLA_MAPPER_LC_CONSISTENCY_CHECK)
       loop_closure_consistency:
         neighborhood: 50.0               # [m] along the odometry path, at both ends
@@ -450,6 +451,17 @@ with an environment variable (shown in parentheses below).
    slowly, so a loop that would tilt the map by degrees over a short path is a
    wrong registration, even when its translation looks right. Set either to 0 to
    disable it.
+   For the translation limits (3D and vertical), the distance traveled counts at
+   most ``max_path_per_extent`` (2) times the extent of the path, the farthest the
+   odometry got from the first keyframe. An attitude error moves the loop end by
+   about that error times the distance to it, so the translation drift of a well
+   constrained front end at a loop grows with how far it went, more than with how
+   long it walked within that area: a trip out and back counts in full, and
+   hundreds of meters walked within a few rooms do not open the limits enough to
+   accept a match one floor up or down. Front ends whose translation drifts with
+   the path itself (degenerate scenes) may need a larger value, or 0 to count the
+   whole path. The angle limits grow with the whole path, as the attitude drift
+   does.
 
    Over a long loop the odometry drift allows almost anything, so loops are also
    checked against each other: two loops whose ends are near each other (along

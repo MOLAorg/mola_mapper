@@ -80,6 +80,7 @@ mola_add_library(
     mola::mola_sm_loop_closure
     mola::mp2p_icp_filters
   CMAKE_DEPENDENCIES
+    GTSAM
     mola_kernel
     mola_yaml
     mrpt_maps

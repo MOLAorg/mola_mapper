@@ -50,7 +50,7 @@ modules:
     type: mola::LidarOdometry
     verbosity_level: "${MOLA_VERBOSITY_MOLA_LO|INFO}"
     raw_data_source: "dataset_input"
-    params: "${MOLA_ODOMETRY_PIPELINE_YAML|$(ros2 pkg prefix mola_lidar_odometry)/share/mola_lidar_odometry/pipelines/lidar3d-default.yaml}"
+    params: "${MOLA_ODOMETRY_PIPELINE_YAML|$(ros2 pkg prefix mola_lidar_odometry)/share/mola_lidar_odometry/pipelines/lidar3d-gicp.yaml}"
 
   - name: dataset_input
     type: mola::KittiOdometryDataset

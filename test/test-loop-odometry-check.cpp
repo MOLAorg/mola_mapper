@@ -120,9 +120,8 @@ void test_vertical_limit()
   const CPose3D sameSpot(0, 0, 0, 0, 0, 0);
   const CPose3D oneUp(0, 0, 4.0, 0, 0, 0);
   mola::mapper::LoopOdometryCheckParams p;
-  p.max_xyz_per_m = 0.05;
   const auto off = check_loop_against_odometry(odo, 20, 100, sameSpot, p);
-  ASSERT_(off.accepted);  // 4.16 m in 3D is within 2 m + 5 % of ~84 m
+  ASSERT_(off.accepted);  // 4.16 m in 3D is within 2 m + 10 % of ~41 m (twice the extent)
   ASSERT_NEAR_(off.z_error, 4.16, 1e-6);
 
   // The vertical limit, with the default per meter allowance:
@@ -221,6 +220,55 @@ void test_tilt_limit()
   ASSERT_(loopWith(0, 3.0, 0).accepted);
 }
 
+void test_long_walk_within_a_small_area()
+{
+  // A building with two floors 3 m apart: a 20 m corridor walked out and back
+  // 10 times on the ground floor, an elevator up, and the same on the first
+  // floor. A keyframe per meter; odometry with 0.02 deg of heading drift and
+  // 0.1 % of vertical drift per meter.
+  Run r;
+  CPose3D gt;
+  CPose3D odo;
+  for (int floor = 0; floor < 2; floor++) {
+    for (int i = 0; i < 400; i++) {
+      r.gt.push_back(gt);
+      r.odo.push_back(odo);
+      const bool turn = (i % 20 == 19);
+      const CPose3D step(1.0, 0, 0, turn ? M_PI : 0.0, 0, 0);
+      gt = gt + step;
+      odo = odo + CPose3D(1.0, 0, 0.001, step.yaw() + mrpt::DEG2RAD(0.02), 0, 0);
+    }
+    gt = gt + CPose3D(0, 0, 3.0, 0, 0, 0);
+    odo = odo + CPose3D(0, 0, 3.0, 0, 0, 0);
+  }
+  mola::mapper::LoopOdometryCheckParams p;
+  p.max_z = 1.0;
+  p.max_z_per_m = 0.02;
+
+  // The start, back at the same spot after 9 laps:
+  const auto ok = check_loop_against_odometry(r.odo, 0, 360, r.gt[360] - r.gt[0], p);
+  std::cout << "small area, true loop: " << ok.xyz_error << " m (" << ok.z_error << " m vertical), "
+            << ok.ang_error_deg << " deg off over " << ok.distance_traveled << " m, at most "
+            << ok.extent << " m away\n";
+  ASSERT_(ok.accepted);
+  ASSERT_NEAR_(ok.distance_traveled, 360.0, 0.1);
+  ASSERT_NEAR_(ok.extent, 20.0, 0.5);
+  ASSERT_NEAR_(ok.translation_distance, 2 * ok.extent, 1e-9);
+  // The heading drift grows with the whole path, and so does its limit:
+  ASSERT_GT_(ok.ang_error_deg, 5.0 + 0.03 * ok.translation_distance);
+
+  // The same spot one floor up, matched as if on the ground floor:
+  const auto off = check_loop_against_odometry(r.odo, 0, 440, CPose3D(), p);
+  std::cout << "small area, one floor up: " << off.z_error << " m vertical over "
+            << off.distance_traveled << " m, at most " << off.extent << " m away\n";
+  ASSERT_GT_(off.z_error, 3.0);
+  ASSERT_(!off.accepted);
+
+  // Counting the whole path, the vertical limit is 1 m + 2 cm/m of ~440 m:
+  p.max_path_per_extent = 0;
+  ASSERT_(check_loop_against_odometry(r.odo, 0, 440, CPose3D(), p).accepted);
+}
+
 }  // namespace
 
 int main()
@@ -231,6 +279,7 @@ int main()
     test_vertical_limit();
     test_vertical_limit_tilted_keyframes();
     test_tilt_limit();
+    test_long_walk_within_a_small_area();
     std::cout << "All tests passed.\n";
     return 0;
   } catch (const std::exception & e) {

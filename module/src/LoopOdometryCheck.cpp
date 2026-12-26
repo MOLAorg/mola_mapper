@@ -39,6 +39,7 @@ void LoopOdometryCheckParams::loadFrom(const mrpt::containers::yaml & cfg)
   MCP_LOAD_OPT(cfg, max_z_per_m);
   MCP_LOAD_OPT(cfg, max_tilt_deg);
   MCP_LOAD_OPT(cfg, max_tilt_deg_per_m);
+  MCP_LOAD_OPT(cfg, max_path_per_extent);
 }
 
 LoopOdometryCheck check_loop_against_odometry(
@@ -54,6 +55,13 @@ LoopOdometryCheck check_loop_against_odometry(
   for (std::size_t i = first + 1; i <= last; i++) {
     out.distance_traveled +=
       (poseInSource[i].translation() - poseInSource[i - 1].translation()).norm();
+    out.extent = std::max(
+      out.extent, (poseInSource[i].translation() - poseInSource[first].translation()).norm());
+  }
+  out.translation_distance = out.distance_traveled;
+  if (params.max_path_per_extent > 0) {
+    out.translation_distance =
+      std::min(out.translation_distance, params.max_path_per_extent * out.extent);
   }
 
   // Compared in the first-to-last direction, so the result does not depend on the
@@ -76,11 +84,11 @@ LoopOdometryCheck check_loop_against_odometry(
   }
   out.tilt_error_deg = mrpt::RAD2DEG(std::acos(std::clamp(cosTilt, -1.0, 1.0)));
 
-  const double maxXyz = params.max_xyz + params.max_xyz_per_m * out.distance_traveled;
+  const double maxXyz = params.max_xyz + params.max_xyz_per_m * out.translation_distance;
   const double maxAng = params.max_ang_deg + params.max_ang_deg_per_m * out.distance_traveled;
   out.accepted = out.xyz_error <= maxXyz && out.ang_error_deg <= maxAng;
   if (params.max_z > 0) {
-    const double maxZ = params.max_z + params.max_z_per_m * out.distance_traveled;
+    const double maxZ = params.max_z + params.max_z_per_m * out.translation_distance;
     out.accepted = out.accepted && out.z_error <= maxZ;
   }
   if (params.max_tilt_deg > 0) {

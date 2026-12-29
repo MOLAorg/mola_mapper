@@ -2,8 +2,8 @@
 Changelog for package mola_mapper
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.4.0 (2026-12-29)
+------------------
 * Merge pull request #50 from MOLAorg/feat/loop-limits-by-extent
   Loop odometry check: translation limits grow with the extent of the path
 * Merge pull request #52 from MOLAorg/fix/kitti-launch-point-map

@@ -2,6 +2,18 @@
 Changelog for package mola_mapper
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Merge pull request #50 from MOLAorg/feat/loop-limits-by-extent
+  Loop odometry check: translation limits grow with the extent of the path
+* Merge pull request #52 from MOLAorg/fix/kitti-launch-point-map
+  KITTI launch: name the point map pipeline, as the other launch files do
+* Merge pull request #51 from MOLAorg/fix/config-find-gtsam
+  Installed config: find GTSAM, linked publicly
+* Merge pull request #49 from MOLAorg/feat/data-time-schedule
+  Reproducible runs under offline replay: scans and solves on data time
+* Contributors: Jose Luis Blanco-Claraco
+
 0.3.0 (2026-12-11)
 ------------------
 * Loop closure: vertical and tilt limits against the odometry, on by default (`#45 <https://github.com/MOLAorg/mola_mapper/issues/45>`_)
